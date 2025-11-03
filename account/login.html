@@ -31,26 +31,20 @@
         <div class="flip-card__front">
           <div class="title">Sign In</div>
           <form class="flip-card__form">
-            <p class="error-message">Due to recent events, we have to unfortunately cancel access to users ... for now. But you can contact me at support@therrweb.atlassian.net to get an account if I allow. You can sign up tho :D</p>
+            <input class="flip-card__input email-signin" type="email" placeholder="Email" required>
+            <input class="flip-card__input password-signin" type="password" placeholder="Password" required>
+            <div class="auth-buttons">
+              <button type="button" class="flip-card__btn sign-in-btn">Sign In</button>
+              <button type="button" class="flip-card__btn forgot-password-btn">Forgot Password?</button>
+            </div>
+            <p class="error-message">Welcome to therrweb. Note that your account is prone to being deleted soon as we are making MAJOR CHANGES so keep a backup by loading data. Any issues, contact support@therrweb.atlassian.net</p>
           </form>
         </div>
 
         <div class="flip-card__back">
           <div class="title">Sign Up</div>
           <form class="flip-card__form">
-            <input class="flip-card__input name-signup" placeholder="Name" type="name" required>
-            <input class="flip-card__input email-signup" type="email" placeholder="Email" required>
-            <input class="flip-card__input password-signup" type="password" placeholder="Password" required>
-            <div class="checkbox-container">
-              <input type="checkbox" id="newsletter-checkbox" class="newsletter-checkbox">
-              <label for="newsletter-checkbox">Get Access to Newsletter and Future RR Links</label>
-            </div>
-            <div class="checkbox-container">
-              <input type="checkbox" id="terms-checkbox">
-              <label for="terms-checkbox">I agree to the <a href="/terms" target="_blank" rel="noopener" style="font-weight: bold; text-decoration-line: underline;">Terms &amp; Conditions</a></label>
-            </div>
-            <button type="button" class="flip-card__btn sign-up-btn">Sign Up</button>
-            <p class="error-message"></p>
+            <p class="error-message">Cuz of, ahem, recent incidents, we are not allowing new users. But you can contact me at support@therrweb.atlassian.net and I MAY add you :D</p>
           </form>
         </div>
       </div>
