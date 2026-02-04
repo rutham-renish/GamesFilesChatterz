@@ -21,7 +21,7 @@ document.addEventListener("DOMContentLoaded", () => {
   firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error);
 
   // Public pages that DO NOT require auth
-  const publicPages = ["/", "/index.html", "/account/login.html"];
+  const publicPages = ["/", "/index.html", "/settings/login.html"];
   const currentPath = window.location.pathname;
 
   const db = firebase.firestore();
@@ -80,7 +80,7 @@ document.addEventListener("DOMContentLoaded", () => {
       handleSignedOut();
       if (!publicPages.includes(currentPath)) {
         const target = window.location.pathname + window.location.search + window.location.hash;
-        window.location.replace("/account/login.html?redirect=" + encodeURIComponent(target));
+        window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
       }
       return;
     }
