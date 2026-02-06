@@ -2,20 +2,20 @@
 
 /* ---------------- theme variables ---------------- */
 :root{
-  --rr-green: #5cc93b;
+  --rr-green: #003087;
   --rr-blue:  #4193c9;
   --rr-white: #ffffff;
   --rr-black: #2a2a2a;
   --rr-fg:    #dedede;
-  --card-border: 2px solid #5cc93b;
-  --card-shadow: 4px 4px rgba(92,201,59,1);
+  --card-border: 2px solid #003087;
+  --card-shadow: 4px 4px #003087;
 }
 
 /* -------------- page basics (only for settings area) -------------- */
 html, body {
   height: 100%;
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: Georgia, serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   color: var(--rr-black);
