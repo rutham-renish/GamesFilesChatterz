@@ -318,25 +318,6 @@ document.addEventListener("DOMContentLoaded", () => {
           console.warn("saving userdata failed:", e);
         }
 
-        // Immediately subscribe to Mailchimp via Netlify proxy (fire-and-forget)
-        if (newsletterCheckbox && newsletterCheckbox.checked) {
-          (async () => {
-            try {
-              const res = await fetch("/.netlify/functions/subscribe", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, fullName })
-              });
-              if (!res.ok) {
-                const txt = await res.text().catch(()=>"");
-                console.warn("Subscribe proxy returned non-ok:", res.status, txt);
-              }
-            } catch (err) {
-              console.warn("Subscribe proxy failed:", err);
-            }
-          })();
-        }
-
         // send verification email
         try { await user.sendEmailVerification(); } catch (e) { console.warn("sendEmailVerification:", e); }
 
