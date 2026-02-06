@@ -1,6 +1,6 @@
 
 body {
-  font-family: 'Trebuchet MS', sans-serif;
+  font-family: Georgia, serif;
   text-align: center;
 }
 
@@ -23,8 +23,8 @@ body {
   height: 200px;
   cursor: pointer;
   border-radius: 5px;
-  border: 2px solid rgba(92, 201, 59, 1);
-  box-shadow: 4px 4px rgba(92, 201, 59, 1);
+  border: 2px solid #003087;
+  box-shadow: 4px 4px #003087;
 }
 
 .game-thumbnail:hover {
