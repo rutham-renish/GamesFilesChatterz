@@ -10,7 +10,7 @@
   --font-color:     #dedede;
   --font-color-sub: #888;
   --bg-color:       #2a2a2a;
-  --main-color:     #5cc93b;
+  --main-color:     #003087;
 }
 
 /* ─────────────────────────────────────────────────────────────────
@@ -20,7 +20,7 @@ html, body {
   height: 100%;
   margin: 0;
   background-image: url("/logos/RRlogo11.jpg");
-  font-family: 'Trebuchet MS', sans-serif;
+  font-family: Georgia, serif;
   color: var(--font-color);
   align-items: center;
   background-position: center;
