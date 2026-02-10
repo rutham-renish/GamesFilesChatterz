@@ -78,7 +78,7 @@
   const backItem = document.createElement("div");
   backItem.className = "gameMenuItem";
   backItem.textContent = "Back to The RR Games";
-  backItem.addEventListener("click", () => (location.href = "/games/"));
+  backItem.addEventListener("click", () => (location.href = "/"));
 
   // — R Touch toggle
   const rtItem = document.createElement("div");
