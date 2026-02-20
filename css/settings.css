@@ -2,13 +2,13 @@
 
 /* ---------------- theme variables ---------------- */
 :root{
-  --rr-green: #003087;
+  --rr-green: #5cc93b;
   --rr-blue:  #4193c9;
   --rr-white: #ffffff;
   --rr-black: #2a2a2a;
   --rr-fg:    #dedede;
-  --card-border: 2px solid #003087;
-  --card-shadow: 4px 4px #003087;
+  --card-border: 2px solid #5cc93b;
+  --card-shadow: 4px 4px #5cc93b;
 }
 
 /* -------------- page basics (only for settings area) -------------- */
