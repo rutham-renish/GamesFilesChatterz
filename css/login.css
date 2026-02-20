@@ -6,11 +6,11 @@
    Color Variables
 ───────────────────────────────────────────────────────────────── */
 :root {
-  --input-focus:    #5cc93b;
+  --input-focus:    #4193c9;
   --font-color:     #dedede;
   --font-color-sub: #888;
   --bg-color:       #2a2a2a;
-  --main-color:     #4193c9;
+  --main-color:     #5cc93b;
 }
 
 /* ─────────────────────────────────────────────────────────────────
