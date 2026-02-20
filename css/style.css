@@ -1,7 +1,7 @@
 /*
 Colors
-#003087 Blue
-#4193c9 Bright Blue
+#5cc93b Green
+#4193c9 Blue
 #2A2A2A Black
 #dedede White
 letters are lowercase
@@ -18,7 +18,7 @@ letters are lowercase
 }
 
 h1 {
-  color: #003087;
+  color: #5cc93b;
 }
 
 h2 {
@@ -32,7 +32,7 @@ body {
 }
 
 body a {
-  color: #003087;
+  color: #5cc93b;
 }
   
 body a:hover {
@@ -44,7 +44,7 @@ body a:active {
 }
 
 .button {
-  background-color: #003087;
+  background-color: #5cc93b;
   color: white;
   padding: 5px;
   border-radius: 3px;
@@ -102,7 +102,7 @@ i {
   text-decoration-line: underline;
 }
 .navbar a:active {
-  color: #003087;
+  color: #5cc93b;
 }
 
 .navbar .icon {
@@ -240,7 +240,7 @@ footer a:hover {
   }
 
   .navbar a.icon:hover {
-    color: #003087;
+    color: #5cc93b;
   }
 
   .navbar a.icon:active {
