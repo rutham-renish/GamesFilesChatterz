@@ -1,4 +1,4 @@
-// ---------------- auth, signup/signin, delete, save/load, signout (account features) ----------------
+// ---------------- auth, signup/signin, delete, save/load, signout (account features + change-email) ----------------
 document.addEventListener("DOMContentLoaded", () => {
   // 0) First-time setup
   if (localStorage.getItem("r-touch") === null) localStorage.setItem("r-touch", "on");
@@ -108,7 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const nameSignupInput     = document.querySelector(".name-signup");
   const termsCheckbox       = document.getElementById("terms-checkbox"); // requires this element in signup HTML
 
-  // change-email button (element must exist in settings HTML) — paused/unused per request
+  // change-email button
   const changeEmailBtn      = document.getElementById("change-email");
 
   const signInBtn           = document.querySelector(".sign-in-btn");
@@ -403,10 +403,101 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
-    // NOTE: Change-email feature is paused per your request; it can be re-enabled later.
+    // ----- CHANGE EMAIL handler (prompt + reauth if required) -----
+    if (changeEmailBtn) {
+      changeEmailBtn.addEventListener("click", async () => {
+        const u = firebase.auth().currentUser;
+        if (!u) {
+          const msg = "Sign in first to change your email.";
+          if (errorLoginMsg) errorLoginMsg.textContent = msg;
+          else alert(msg);
+          return;
+        }
+
+        // Ask for new email
+        const newEmail = prompt("Enter your new email address:", u.email || "");
+        if (!newEmail) return; // cancelled
+
+        // Basic validation
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(newEmail)) {
+          const m = "Please enter a valid email address.";
+          if (errorSignupMsg) errorSignupMsg.textContent = m; else alert(m);
+          return;
+        }
+
+        // Confirm
+        if (!confirm(`Change your account email to:\n\n${newEmail}\n\nProceed?`)) return;
+
+        // Try to update
+        try {
+          console.log("Attempting updateEmail to", newEmail);
+          await u.updateEmail(newEmail);
+          // update userdata doc email if you store it
+          try { await db.collection("userdata").doc(u.uid).set({ email: newEmail }, { merge: true }); } catch (e) { console.warn("saving new email to userdata failed", e); }
+          // send verification to the new email
+          try { await u.sendEmailVerification(); } catch (e) { console.warn("sendEmailVerification after update failed", e); }
+          alert("Email changed. A verification email was sent to the new address. Please verify your new email before using protected areas.");
+          // sign out to force re-verify on next sign-in
+          try { await firebase.auth().signOut(); } catch (e) { console.warn("signOut after email change failed", e); }
+          window.location.href = "/settings/login.html";
+          return;
+        } catch (err) {
+          console.error("updateEmail failed:", err);
+          // If requires recent login, prompt for password and reauth, then retry once
+          if (err && err.code === "auth/requires-recent-login") {
+            // ask user to re-authenticate (password prompt)
+            const pw = prompt("For security, please enter your current password to confirm:");
+            if (!pw) {
+              alert("Re-authentication required to change email. Try signing in again and retry.");
+              return;
+            }
+            try {
+              const cred = firebase.auth.EmailAuthProvider.credential(u.email, pw);
+              await u.reauthenticateWithCredential(cred);
+              // retry update
+              try {
+                await u.updateEmail(newEmail);
+                try { await db.collection("userdata").doc(u.uid).set({ email: newEmail }, { merge: true }); } catch(_) {}
+                try { await u.sendEmailVerification(); } catch(_) {}
+                alert("Email changed after re-authentication. Verification sent to new email. Please verify before signing in.");
+                try { await firebase.auth().signOut(); } catch(_) {}
+                window.location.href = "/settings/login.html";
+                return;
+              } catch (err2) {
+                console.error("updateEmail after reauth failed:", err2);
+                const msg = (err2 && err2.code === "auth/email-already-in-use")
+                  ? "That email is already in use. Use a different address."
+                  : (err2 && err2.message) || "Email change failed after re-authentication.";
+                if (errorSignupMsg) errorSignupMsg.textContent = msg; else alert(msg);
+                return;
+              }
+            } catch (reauthErr) {
+              console.error("Re-auth failed:", reauthErr);
+              const msg = "Re-authentication failed. Please sign in again and retry.";
+              if (errorLoginMsg) errorLoginMsg.textContent = msg; else alert(msg);
+              return;
+            }
+          } else if (err && err.code === "auth/email-already-in-use") {
+            const msg = "That email is already in use. Use a different address.";
+            if (errorSignupMsg) errorSignupMsg.textContent = msg; else alert(msg);
+            return;
+          } else if (err && err.message && err.message.toLowerCase().includes("network")) {
+            const msg = "Network issue, try again later.";
+            if (errorSignupMsg) errorSignupMsg.textContent = msg; else alert(msg);
+            return;
+          } else {
+            const msg = err && err.message ? err.message : "Email change failed.";
+            if (errorSignupMsg) errorSignupMsg.textContent = msg; else alert(msg);
+            return;
+          }
+        }
+      });
+    }
+
   } // end attach handlers block
 
-  // Delete Account button (delete userdata only)
+  // Delete Account button (delete userdata + auth user)
   if (deleteAccountBtn) {
     deleteAccountBtn.addEventListener("click", async () => {
       const u = firebase.auth().currentUser;
