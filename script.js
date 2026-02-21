@@ -26,23 +26,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const db = firebase.firestore();
 
-  // 2) Membership view toggles (memshow/memhide)
-  let currentIsMember = false;
-  function applyMembershipView(isMember) {
-    document.querySelectorAll(".memshow").forEach(el => el.style.display = isMember ? "block" : "none");
-    document.querySelectorAll(".memhide").forEach(el => el.style.display = isMember ? "none" : "block");
-  }
-  const userMembershipSpan = document.getElementById("user-membership");
-  const userFullNameSpan   = document.getElementById("user-fullname");
+  // UI helpers: signed-in / signed-out (membership removed)
+  const userFullNameSpan = document.getElementById("user-fullname");
 
-  // UI helpers: signed-in / signed-out
   async function handleSignedIn(user) {
     try {
-      // membership is keyed by email in your setup — check membership by email only
-      let snap = await db.collection("membership").doc(user.email).get().catch(() => null);
-      currentIsMember = snap && snap.exists && snap.data().membership === true;
-      applyMembershipView(currentIsMember);
-      if (userMembershipSpan) userMembershipSpan.textContent = currentIsMember ? "You are a Membership User" : "";
       if (userFullNameSpan) userFullNameSpan.textContent = user.displayName || "";
 
       const signedOutView = document.getElementById("auth-container");
@@ -62,9 +50,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function handleSignedOut() {
-    currentIsMember = false;
-    applyMembershipView(false);
-    if (userMembershipSpan) userMembershipSpan.textContent = "";
     if (userFullNameSpan) userFullNameSpan.textContent = "";
     const signedOutView = document.getElementById("auth-container");
     const signedInView  = document.getElementById("user-controls");
@@ -102,7 +87,7 @@ document.addEventListener("DOMContentLoaded", () => {
       handleSignedOut();
       if (!publicPages.includes(currentPath)) {
         const target = window.location.pathname + window.location.search + window.location.hash;
-        window.location.replace("/account/login.html?redirect=" + encodeURIComponent(target));
+        window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
       }
       return;
     }
@@ -115,20 +100,12 @@ document.addEventListener("DOMContentLoaded", () => {
     try { await unifiedAuthHandler(u); } catch (e) { console.error("unifiedAuthHandler error:", e); handleSignedOut(); }
   });
 
-  // Tamper observer for memshow/memhide
-  const tamperObserver = new MutationObserver(() => applyMembershipView(currentIsMember));
-  document.querySelectorAll(".memshow, .memhide").forEach(el => tamperObserver.observe(el, {
-    attributes: true,
-    attributeFilter: ["style","class"]
-  }));
-
   // 3) Account-page logic — element refs
   const emailSigninInput    = document.querySelector(".email-signin");
   const passwordSigninInput = document.querySelector(".password-signin");
   const emailSignupInput    = document.querySelector(".email-signup");
   const passwordSignupInput = document.querySelector(".password-signup");
   const nameSignupInput     = document.querySelector(".name-signup");
-  const newsletterCheckbox  = document.querySelector(".newsletter-checkbox");
   const termsCheckbox       = document.getElementById("terms-checkbox"); // requires this element in signup HTML
 
   const signInBtn           = document.querySelector(".sign-in-btn");
@@ -204,7 +181,7 @@ document.addEventListener("DOMContentLoaded", () => {
         };
       }
 
-      // Cancel: delete auth user + userdata (by uid) — do NOT delete membership
+      // Cancel: delete auth user + userdata (by uid) — membership NOT deleted
       if (cancelBtn) {
         cancelBtn.onclick = async () => {
           try {
@@ -236,7 +213,6 @@ document.addEventListener("DOMContentLoaded", () => {
             clearVerifyTimers();
             // clear any temp session keys
             sessionStorage.removeItem("rr_pending_fullName");
-            sessionStorage.removeItem("rr_pending_news");
             sessionStorage.removeItem("rr_just_signed_up");
           }
         };
@@ -261,7 +237,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
             // clear short-lived flags
             sessionStorage.removeItem("rr_pending_fullName");
-            sessionStorage.removeItem("rr_pending_news");
             sessionStorage.removeItem("rr_just_signed_up");
 
             setTimeout(() => {
@@ -389,22 +364,32 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         }
       }
-    })
+    });
+
     // Forgot Password
-    forgotPasswordBtn.addEventListener("click", () => {
+    forgotPasswordBtn.addEventListener("click", async () => {
       const email = emailSigninInput.value.trim();
       if (!email) {
         errorLoginMsg.textContent = "Enter your email to reset password.";
         return;
       }
-      firebase.auth().sendPasswordResetEmail(email)
-        .then(() => alert("Reset email sent."))
-        .catch(() => {
+      try {
+        await firebase.auth().sendPasswordResetEmail(email);
+        alert("Reset email sent. Check your inbox (and spam).");
+
+        // Inform user: password reset does NOT verify email.
+        if (errorLoginMsg) errorLoginMsg.textContent = "Password reset sent. If your email isn't verified, you'll still need to verify it to access protected pages.";
+      } catch (err) {
+        console.error("Reset password error:", err);
+        if (err.code === "auth/user-not-found") {
+          errorLoginMsg.textContent = "No account found with that email.";
+        } else {
           errorLoginMsg.textContent = "Network issue, try again later.";
-        });
+        }
+      }
     });
 
-    // Change Password (this is only attached when changePasswordBtn exists, but inside sign-in block to keep parity)
+    // Change Password (this is only attached when changePasswordBtn exists)
     if (changePasswordBtn) {
       changePasswordBtn.addEventListener("click", () => {
         const u = firebase.auth().currentUser;
@@ -419,92 +404,93 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // Delete Account button (delete userdata only; membership not touched)
   if (deleteAccountBtn) {
-      deleteAccountBtn.addEventListener("click", async () => {
-        const u = firebase.auth().currentUser;
-        if (!u) return;
-        if (!confirm("Delete account AND all your cloud data?")) return;
-        try {
-          const uid = u.uid;
-          // delete userdata by uid only
-          await db.collection("userdata").doc(uid).delete().catch(()=>{});
-          // delete auth user
-          await u.delete();
-          alert("Deleted account & data.");
-          location.reload();
-        } catch (e) {
-          console.error("Error deleting account & data:", e);
-          if (e && e.code === "auth/requires-recent-login") {
-            alert("Unable to delete: please sign in again and try delete.");
-          } else {
-            alert("Error deleting: " + (e && e.message ? e.message : "Unknown error"));
-          }
+    deleteAccountBtn.addEventListener("click", async () => {
+      const u = firebase.auth().currentUser;
+      if (!u) return;
+      if (!confirm("Delete account AND all your cloud data?")) return;
+      try {
+        const uid = u.uid;
+        // delete userdata by uid only
+        await db.collection("userdata").doc(uid).delete().catch(()=>{});
+        // delete auth user
+        await u.delete();
+        alert("Deleted account & data.");
+        location.reload();
+      } catch (e) {
+        console.error("Error deleting account & data:", e);
+        if (e && e.code === "auth/requires-recent-login") {
+          alert("Unable to delete: please sign in again and try delete.");
+        } else {
+          alert("Error deleting: " + (e && e.message ? e.message : "Unknown error"));
         }
-      });
-    }
+      }
+    });
+  }
 
-    // Save Game Data
-    if (saveBtn) {
-      saveBtn.addEventListener("click", async () => {
-        const u = firebase.auth().currentUser;
-        if (!u) return alert("Sign in first.");
-        try {
-          await db.collection("userdata").doc(u.uid)
-            .set(Object.fromEntries(Object.entries(localStorage)), { merge: true });
-          alert("Data saved!");
-        } catch {
-          alert("Save failed, try again.");
-        }
-      });
-    }
+  // Save Game Data
+  if (saveBtn) {
+    saveBtn.addEventListener("click", async () => {
+      const u = firebase.auth().currentUser;
+      if (!u) return alert("Sign in first.");
+      try {
+        await db.collection("userdata").doc(u.uid)
+          .set(Object.fromEntries(Object.entries(localStorage)), { merge: true });
+        alert("Data saved!");
+      } catch {
+        alert("Save failed, try again.");
+      }
+    });
+  }
 
-    // Load Game Data
-    if (loadBtn) {
-      loadBtn.addEventListener("click", async () => {
-        const u = firebase.auth().currentUser;
-        if (!u) return alert("Sign in first.");
-        try {
-          const snap = await db.collection("userdata").doc(u.uid).get();
-          if (!snap.exists) throw new Error();
-          localStorage.clear();
-          Object.entries(snap.data()).forEach(([k,v]) => localStorage.setItem(k, v));
-          alert("Data loaded!"); location.reload();
-        } catch {
-          alert("Load failed, try again.");
-        }
-      });
-    }
+  // Load Game Data
+  if (loadBtn) {
+    loadBtn.addEventListener("click", async () => {
+      const u = firebase.auth().currentUser;
+      if (!u) return alert("Sign in first.");
+      try {
+        const snap = await db.collection("userdata").doc(u.uid).get();
+        if (!snap.exists) throw new Error();
+        localStorage.clear();
+        Object.entries(snap.data()).forEach(([k,v]) => localStorage.setItem(k, v));
+        alert("Data loaded!"); location.reload();
+      } catch {
+        alert("Load failed, try again.");
+      }
+    });
+  }
 
-    // Sign Out
-    if (signOutBtn) {
-      signOutBtn.addEventListener("click", () => {
-        firebase.auth().signOut()
-          .then(() => location.reload())
-          .catch(e => { console.error(e); alert("Sign-out failed."); });
-      });
-    }
+  // Sign Out
+  if (signOutBtn) {
+    signOutBtn.addEventListener("click", () => {
+      firebase.auth().signOut()
+        .then(() => location.reload())
+        .catch(e => { console.error(e); alert("Sign-out failed."); });
+    });
+  }
 
-    // Clear LocalStorage
-    if (clearLocalBtn) {
-      clearLocalBtn.addEventListener("click", () => {
-        if (confirm("Clear all localStorage?")) { localStorage.clear(); alert("Cleared."); }
-      });
-    }
+  // Clear LocalStorage
+  if (clearLocalBtn) {
+    clearLocalBtn.addEventListener("click", () => {
+      if (confirm("Clear all localStorage?")) { localStorage.clear(); alert("Cleared."); }
+    });
+  }
 
-    // Clear Firestore data (cloud userdata)
-    if (clearFirestoreBtn) {
-      clearFirestoreBtn.addEventListener("click", async () => {
-        const u = firebase.auth().currentUser;
-        if (!u) return alert("Sign in first.");
-        if (!confirm("Delete cloud data?")) return;
-        try {
-          await db.collection("userdata").doc(u.uid).delete();
-          alert("Cloud data deleted.");
-        } catch {
-          alert("Delete failed.");
-        }
-      });
-    }
+  // Clear Firestore data (cloud userdata)
+  if (clearFirestoreBtn) {
+    clearFirestoreBtn.addEventListener("click", async () => {
+      const u = firebase.auth().currentUser;
+      if (!u) return alert("Sign in first.");
+      if (!confirm("Delete cloud data?")) return;
+      try {
+        await db.collection("userdata").doc(u.uid).delete();
+        alert("Cloud data deleted.");
+      } catch {
+        alert("Delete failed.");
+      }
+    });
+  }
 
   // --------- Theme / disguise / r-touch / toolbar JS (id-based) ----------
 const faviconLink         = document.querySelector("link[rel='icon']");
