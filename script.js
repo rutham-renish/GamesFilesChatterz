@@ -1,9 +1,22 @@
-// ---------------- auth, signup/signin, delete, save/load, signout (account features + change-email) ----------------
+// ---------------- auth, signup/signin, delete, save/load, signout (account features + Profiles) ----------------
 document.addEventListener("DOMContentLoaded", () => {
   // 0) First-time setup
   if (localStorage.getItem("r-touch") === null) localStorage.setItem("r-touch", "on");
 
-  // 1) Firebase Initialization
+  // --- Helpers ----------------------------------------------------------------
+  function formatTimestampForField(d = new Date()) {
+    // dd.mm.yyyy_hh.mm.ss
+    const z = n => String(n).padStart(2, "0");
+    return `${z(d.getDate())}.${z(d.getMonth()+1)}.${d.getFullYear()}_${z(d.getHours())}.${z(d.getMinutes())}.${z(d.getSeconds())}`;
+  }
+
+  function profileDocIdForEmail(email, verified = false) {
+    if (!email) return null;
+    if (verified) return String(email).toLowerCase();
+    return `UNVERIFIED ${String(email).toLowerCase()}`;
+  }
+
+  // --- Firebase Initialization -----------------------------------------------
   const firebaseConfig = {
     apiKey: "AIzaSyB1OXqvU6bi9cp-aPs6AGNnCaTGwHtkuUs",
     authDomain: "therrweb.firebaseapp.com",
@@ -17,7 +30,7 @@ document.addEventListener("DOMContentLoaded", () => {
     firebase.initializeApp(firebaseConfig);
   }
 
-  // 1.a) Force LOCAL persistence
+  // Force LOCAL persistence
   firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error);
 
   // Public pages that DO NOT require auth
@@ -26,12 +39,140 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const db = firebase.firestore();
 
-  // UI helpers: signed-in / signed-out
+  // --- UI helpers ------------------------------------------------------------
   const userFullNameSpan = document.getElementById("user-fullname");
 
+  async function ensureProfileDocExistsForUser(user, opts = {}) {
+    // Creates or updates a profile doc for the user's current email state.
+    // opts: { setOnCreateFields: {...} } fields to set on creation
+    if (!user || !user.email) return;
+    const email = String(user.email).toLowerCase();
+    const verified = !!user.emailVerified;
+    const targetId = profileDocIdForEmail(email, verified);
+    if (!targetId) return;
+
+    const ref = db.collection("Profiles").doc(targetId);
+
+    const now = new Date();
+    const data = {
+      email,
+      uid: user.uid,
+      name: user.displayName || "",
+      // readable string + Firestore timestamp
+      lastSignedIn: formatTimestampForField(now),
+      lastSignedInTS: firebase.firestore.Timestamp.fromDate(now),
+      ...opts.setOnCreateFields
+    };
+
+    // create or merge
+    await ref.set(data, { merge: true }).catch(err => {
+      console.error("ensureProfileDocExistsForUser set failed:", err);
+    });
+  }
+
+  async function moveProfileDocIfNeeded(user) {
+    // If a doc exists under UNVERIFIED <email> and the user is now verified,
+    // copy to <email> and delete the UNVERIFIED doc.
+    if (!user || !user.email) return;
+    const email = String(user.email).toLowerCase();
+    const verified = !!user.emailVerified;
+    if (!verified) return; // nothing to do
+
+    const unId = profileDocIdForEmail(email, false);
+    const newId = profileDocIdForEmail(email, true);
+    if (unId === newId) return;
+
+    const unRef = db.collection("Profiles").doc(unId);
+    const newRef = db.collection("Profiles").doc(newId);
+
+    try {
+      const snap = await unRef.get();
+      if (!snap.exists) {
+        // nothing to move; just ensure target exists
+        await ensureProfileDocExistsForUser(user);
+        return;
+      }
+      const data = snap.data() || {};
+      // update uid/name/email fields to be safe
+      data.email = email;
+      data.uid = user.uid;
+      data.name = user.displayName || data.name || "";
+
+      // set target (merge if exists)
+      await newRef.set({
+        ...data,
+        verified: true,
+        // set a migration timestamp
+        migratedAt: firebase.firestore.Timestamp.now()
+      }, { merge: true });
+
+      // delete old unverified doc
+      await unRef.delete().catch(e => console.warn("delete unverified doc failed", e));
+    } catch (err) {
+      console.error("moveProfileDocIfNeeded error:", err);
+    }
+  }
+
+  // called whenever we want to update lastSignedIn for currently-signed-in user
+  async function updateLastSignedIn(user) {
+    if (!user || !user.email) return;
+    try {
+      // If user's emailVerified now true, ensure migration
+      if (user.emailVerified) {
+        await moveProfileDocIfNeeded(user);
+      }
+      const id = profileDocIdForEmail(user.email, user.emailVerified);
+      if (!id) return;
+      await db.collection("Profiles").doc(id).set({
+        lastSignedIn: formatTimestampForField(new Date()),
+        lastSignedInTS: firebase.firestore.Timestamp.now()
+      }, { merge: true });
+    } catch (e) {
+      console.error("updateLastSignedIn error:", e);
+    }
+  }
+
+  // update lastSaved/lastLoaded helpers
+  async function updateProfileLastSaved(user) {
+    if (!user || !user.email) return;
+    try {
+      const id = profileDocIdForEmail(user.email, user.emailVerified);
+      if (!id) return;
+      await db.collection("Profiles").doc(id).set({
+        lastSaved: formatTimestampForField(new Date()),
+        lastSavedTS: firebase.firestore.Timestamp.now()
+      }, { merge: true });
+    } catch (e) {
+      console.error("updateProfileLastSaved error:", e);
+    }
+  }
+  async function updateProfileLastLoaded(user) {
+    if (!user || !user.email) return;
+    try {
+      const id = profileDocIdForEmail(user.email, user.emailVerified);
+      if (!id) return;
+      await db.collection("Profiles").doc(id).set({
+        lastLoaded: formatTimestampForField(new Date()),
+        lastLoadedTS: firebase.firestore.Timestamp.now()
+      }, { merge: true });
+    } catch (e) {
+      console.error("updateProfileLastLoaded error:", e);
+    }
+  }
+
+  // --- Auth UI: show/hide ---------------------------------------------------
   async function handleSignedIn(user) {
     try {
       if (userFullNameSpan) userFullNameSpan.textContent = user.displayName || "";
+
+      // also ensure profile doc exists and update lastSignedIn
+      await ensureProfileDocExistsForUser(user, {
+        setOnCreateFields: {
+          accountCreated: formatTimestampForField(new Date()),
+          accountCreatedTS: firebase.firestore.Timestamp.now()
+        }
+      }).catch(() => {}); // ensureProfile takes care of merge
+      await updateLastSignedIn(user).catch(() => {});
 
       const signedOutView = document.getElementById("auth-container");
       const signedInView  = document.getElementById("user-controls");
@@ -100,16 +241,13 @@ document.addEventListener("DOMContentLoaded", () => {
     try { await unifiedAuthHandler(u); } catch (e) { console.error("unifiedAuthHandler error:", e); handleSignedOut(); }
   });
 
-  // 3) Account-page logic — element refs
+  // --- Page element refs ----------------------------------------------------
   const emailSigninInput    = document.querySelector(".email-signin");
   const passwordSigninInput = document.querySelector(".password-signin");
   const emailSignupInput    = document.querySelector(".email-signup");
   const passwordSignupInput = document.querySelector(".password-signup");
   const nameSignupInput     = document.querySelector(".name-signup");
-  const termsCheckbox       = document.getElementById("terms-checkbox"); // requires this element in signup HTML
-
-  // change-email button
-  const changeEmailBtn      = document.getElementById("change-email");
+  const termsCheckbox       = document.getElementById("terms-checkbox"); // optional
 
   const signInBtn           = document.querySelector(".sign-in-btn");
   const signUpBtn           = document.querySelector(".sign-up-btn");
@@ -126,141 +264,142 @@ document.addEventListener("DOMContentLoaded", () => {
   const clearLocalBtn       = document.getElementById("clear-local-btn");
   const clearFirestoreBtn   = document.getElementById("clear-firestore-btn");
 
-  // Only attach handlers if the account UI exists on this page
-  if (emailSigninInput && signInBtn && signUpBtn) {
+  // Verification UI helpers (simple polling; no deletion timers)
+  let verifyPoll = null;
+  let resendTimer = null;
+  function clearVerifyTimers() {
+    if (verifyPoll) { clearInterval(verifyPoll); verifyPoll = null; }
+    if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+  }
 
-    // Verification UI helpers (simple polling; no deletion timers)
-    let verifyPoll = null;
-    let resendTimer = null;
-    function clearVerifyTimers() {
-      if (verifyPoll) { clearInterval(verifyPoll); verifyPoll = null; }
-      if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
-    }
+  function setupVerifyUI(userObj) {
+    clearVerifyTimers();
+    const wrapper = document.querySelector(".wrapper");
+    const ev = document.getElementById("email-verify");
+    const evEmail = document.getElementById("ev-email");
+    const evStatus = document.getElementById("ev-status");
+    const resendBtn = document.getElementById("ev-resend");
+    const cancelBtn = document.getElementById("ev-cancel");
 
-    function setupVerifyUI(userObj) {
-      clearVerifyTimers();
-      const wrapper = document.querySelector(".wrapper");
-      const ev = document.getElementById("email-verify");
-      const evEmail = document.getElementById("ev-email");
-      const evStatus = document.getElementById("ev-status");
-      const resendBtn = document.getElementById("ev-resend");
-      const cancelBtn = document.getElementById("ev-cancel");
+    if (wrapper) wrapper.style.display = "none";
+    if (ev) ev.style.display = "block";
+    if (evEmail) evEmail.textContent = (userObj && userObj.email) || "";
+    if (evStatus) evStatus.textContent = "Verification email sent. Check your inbox.";
 
-      if (wrapper) wrapper.style.display = "none";
-      if (ev) ev.style.display = "block";
-      if (evEmail) evEmail.textContent = (userObj && userObj.email) || "";
-      if (evStatus) evStatus.textContent = "Verification email sent. Check your inbox.";
+    // Resend cooldown 60s (no expiry/delete behavior)
+    let secs = 60;
+    if (resendBtn) {
+      resendBtn.disabled = true;
+      resendBtn.textContent = `Resend (${secs})`;
+      resendTimer = setInterval(() => {
+        secs--;
+        if (secs <= 0) { clearInterval(resendTimer); resendTimer = null; resendBtn.disabled = false; resendBtn.textContent = "Resend"; }
+        else resendBtn.textContent = `Resend (${secs})`;
+      }, 1000);
 
-      // Resend cooldown 60s (no expiry/delete behavior)
-      let secs = 60;
-      if (resendBtn) {
+      resendBtn.onclick = async () => {
+        try {
+          const cur = firebase.auth().currentUser || userObj;
+          if (cur) await cur.sendEmailVerification();
+          if (evStatus) evStatus.textContent = "Verification email resent.";
+        } catch (e) {
+          console.error("Resend failed:", e);
+          if (evStatus) evStatus.textContent = "Resend failed — try again later.";
+        }
+        // restart cooldown UI
+        secs = 60;
         resendBtn.disabled = true;
         resendBtn.textContent = `Resend (${secs})`;
+        if (resendTimer) clearInterval(resendTimer);
         resendTimer = setInterval(() => {
           secs--;
           if (secs <= 0) { clearInterval(resendTimer); resendTimer = null; resendBtn.disabled = false; resendBtn.textContent = "Resend"; }
           else resendBtn.textContent = `Resend (${secs})`;
         }, 1000);
+      };
+    }
 
-        resendBtn.onclick = async () => {
-          try {
-            const cur = firebase.auth().currentUser || userObj;
-            if (cur) await cur.sendEmailVerification();
-            if (evStatus) evStatus.textContent = "Verification email resent.";
-          } catch (e) {
-            console.error("Resend failed:", e);
-            if (evStatus) evStatus.textContent = "Resend failed — try again later.";
-          }
-          // restart cooldown UI
-          secs = 60;
-          resendBtn.disabled = true;
-          resendBtn.textContent = `Resend (${secs})`;
-          if (resendTimer) clearInterval(resendTimer);
-          resendTimer = setInterval(() => {
-            secs--;
-            if (secs <= 0) { clearInterval(resendTimer); resendTimer = null; resendBtn.disabled = false; resendBtn.textContent = "Resend"; }
-            else resendBtn.textContent = `Resend (${secs})`;
-          }, 1000);
-        };
-      }
-
-      // Cancel: delete auth user + userdata (by uid) — membership NOT deleted
-      if (cancelBtn) {
-        cancelBtn.onclick = async () => {
-          try {
-            const cur = firebase.auth().currentUser || userObj;
-            if (!cur) {
-              if (ev) ev.style.display = "none";
-              if (wrapper) wrapper.style.display = "block";
-              clearVerifyTimers();
-              return;
-            }
-
-            const uid = cur.uid;
-
-            // Delete userdata by uid (only)
-            try { await db.collection("userdata").doc(uid).delete().catch(()=>{}); } catch (e) { console.warn("delete userdata failed", e); }
-
-            // delete auth user (client-side)
-            try { await cur.delete(); }
-            catch (e) {
-              console.warn("cur.delete() failed (may require reauth):", e);
-              try { await firebase.auth().signOut(); } catch (_) {}
-            }
-          } catch (err) {
-            console.error("Cancel-delete flow error:", err);
-            try { await firebase.auth().signOut(); } catch (_) {}
-          } finally {
+    // Cancel: delete auth user + userdata (by uid) — membership NOT deleted
+    if (cancelBtn) {
+      cancelBtn.onclick = async () => {
+        try {
+          const cur = firebase.auth().currentUser || userObj;
+          if (!cur) {
             if (ev) ev.style.display = "none";
             if (wrapper) wrapper.style.display = "block";
             clearVerifyTimers();
-            // clear temp flags
-            sessionStorage.removeItem("rr_pending_fullName");
-            sessionStorage.removeItem("rr_just_signed_up");
-          }
-        };
-      }
-
-      // Poll for verification every 3s (stops after ~6 minutes)
-      let checks = 0;
-      const maxChecks = 120;
-      verifyPoll = setInterval(async () => {
-        checks++;
-        try {
-          const cur = firebase.auth().currentUser || userObj;
-          if (!cur) return;
-          await cur.reload();
-          if (cur.emailVerified) {
-            clearVerifyTimers();
-
-            // show verified message briefly then redirect to original target (if any)
-            if (evStatus) evStatus.textContent = "Verified — redirecting...";
-            const params = new URLSearchParams(window.location.search);
-            const redirect = params.get("redirect");
-
-            // clear short-lived flags
-            sessionStorage.removeItem("rr_pending_fullName");
-            sessionStorage.removeItem("rr_just_signed_up");
-
-            setTimeout(() => {
-              if (redirect) {
-                try { window.location.replace(decodeURIComponent(redirect)); } catch (e) { window.location.href = "/"; }
-              } else {
-                window.location.href = "/";
-              }
-            }, 900);
             return;
-          } else if (checks >= maxChecks) {
-            clearVerifyTimers();
-            if (evStatus) evStatus.textContent = "Still waiting for verification. You can resend or cancel.";
+          }
+
+          const uid = cur.uid;
+
+          // Delete userdata by uid (only)
+          try { await db.collection("userdata").doc(uid).delete().catch(()=>{}); } catch (e) { console.warn("delete userdata failed", e); }
+
+          // delete auth user (client-side)
+          try { await cur.delete(); }
+          catch (e) {
+            console.warn("cur.delete() failed (may require reauth):", e);
+            try { await firebase.auth().signOut(); } catch (_) {}
           }
         } catch (err) {
-          console.error("Verification poll error:", err);
+          console.error("Cancel-delete flow error:", err);
+          try { await firebase.auth().signOut(); } catch (_) {}
+        } finally {
+          if (ev) ev.style.display = "none";
+          if (wrapper) wrapper.style.display = "block";
+          clearVerifyTimers();
+          // clear temp flags
+          sessionStorage.removeItem("rr_pending_fullName");
+          sessionStorage.removeItem("rr_just_signed_up");
         }
-      }, 3000);
-    } // end setupVerifyUI
+      };
+    }
 
-    // ---------- SIGN UP ----------
+    // Poll for verification every 3s (stops after ~6 minutes)
+    let checks = 0;
+    const maxChecks = 120;
+    verifyPoll = setInterval(async () => {
+      checks++;
+      try {
+        const cur = firebase.auth().currentUser || userObj;
+        if (!cur) return;
+        await cur.reload();
+        if (cur.emailVerified) {
+          clearVerifyTimers();
+
+          // Move profile doc if needed (UNVERIFIED -> verified email id)
+          try { await moveProfileDocIfNeeded(cur); } catch (e) { console.warn("moveProfileDocIfNeeded after verify failed", e); }
+
+          // show verified message briefly then redirect to original target (if any)
+          if (evStatus) evStatus.textContent = "Verified — redirecting...";
+          const params = new URLSearchParams(window.location.search);
+          const redirect = params.get("redirect");
+
+          // clear short-lived flags
+          sessionStorage.removeItem("rr_pending_fullName");
+          sessionStorage.removeItem("rr_just_signed_up");
+
+          setTimeout(() => {
+            if (redirect) {
+              try { window.location.replace(decodeURIComponent(redirect)); } catch (e) { window.location.href = "/"; }
+            } else {
+              window.location.href = "/";
+            }
+          }, 900);
+          return;
+        } else if (checks >= maxChecks) {
+          clearVerifyTimers();
+          if (evStatus) evStatus.textContent = "Still waiting for verification. You can resend or cancel.";
+        }
+      } catch (err) {
+        console.error("Verification poll error:", err);
+      }
+    }, 3000);
+  } // end setupVerifyUI
+
+  // ---------- SIGN UP ----------
+  if (signUpBtn) {
     signUpBtn.removeEventListener && signUpBtn.removeEventListener("click", null);
     signUpBtn.addEventListener("click", async () => {
       const fullName = (nameSignupInput && nameSignupInput.value || "").trim();
@@ -288,6 +427,20 @@ document.addEventListener("DOMContentLoaded", () => {
         try { await user.updateProfile({ displayName: fullName }); } catch (e) { console.warn("updateProfile failed:", e); }
         try { await db.collection("userdata").doc(user.uid).set({ fullName: fullName }, { merge: true }); } catch (e) { console.warn("saving userdata failed:", e); }
 
+        // -- Create Profiles doc under UNVERIFIED <email>
+        try {
+          const docId = profileDocIdForEmail(email, false);
+          await db.collection("Profiles").doc(docId).set({
+            name: fullName,
+            email: String(email).toLowerCase(),
+            uid: user.uid,
+            accountCreated: formatTimestampForField(new Date()),
+            accountCreatedTS: firebase.firestore.Timestamp.now()
+          }, { merge: true });
+        } catch (e) {
+          console.error("Profiles doc creation failed:", e);
+        }
+
         // send verification email
         try { await user.sendEmailVerification(); } catch (e) { console.warn("sendEmailVerification:", e); }
 
@@ -311,8 +464,10 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
     });
+  }
 
-    // ---------- SIGN IN ----------
+  // ---------- SIGN IN ----------
+  if (signInBtn) {
     signInBtn.removeEventListener && signInBtn.removeEventListener("click", null);
     signInBtn.addEventListener("click", async () => {
       const email = (emailSigninInput && emailSigninInput.value || "").trim();
@@ -327,6 +482,10 @@ document.addEventListener("DOMContentLoaded", () => {
         // ALWAYS check verification status on login attempt and log to console
         if (user.emailVerified) {
           console.log("Verified User");
+          // Move profile doc if needed and update lastSignedIn
+          try { await moveProfileDocIfNeeded(user); } catch(e){ console.warn("moveProfileDocIfNeeded signIn", e); }
+          try { await updateLastSignedIn(user); } catch(e){ console.warn("updateLastSignedIn signIn", e); }
+
           // proceed (redirect or show signed-in UI)
           const params = new URLSearchParams(window.location.search);
           const redirect = params.get("redirect");
@@ -363,8 +522,10 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
     });
+  }
 
-    // Forgot Password: send reset, sign out, allow user to reset and re-login (no deletion logic)
+  // Forgot Password: send reset, sign out, allow user to reset and re-login (no deletion logic)
+  if (forgotPasswordBtn) {
     forgotPasswordBtn.addEventListener("click", async () => {
       const email = emailSigninInput.value.trim();
       if (!email) {
@@ -388,114 +549,21 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
     });
+  }
 
-    // Change Password (attached when changePasswordBtn exists)
-    if (changePasswordBtn) {
-      changePasswordBtn.addEventListener("click", () => {
-        const u = firebase.auth().currentUser;
-        if (u) {
-          firebase.auth().sendPasswordResetEmail(u.email)
-            .then(() => alert("Reset email sent."))
-            .catch(() => {
-              errorLoginMsg.textContent = "Network issue, try again later.";
-            });
-        }
-      });
-    }
-
-    // ----- CHANGE EMAIL handler (prompt + reauth if required) -----
-    if (changeEmailBtn) {
-      changeEmailBtn.addEventListener("click", async () => {
-        const u = firebase.auth().currentUser;
-        if (!u) {
-          const msg = "Sign in first to change your email.";
-          if (errorLoginMsg) errorLoginMsg.textContent = msg;
-          else alert(msg);
-          return;
-        }
-
-        // Ask for new email
-        const newEmail = prompt("Enter your new email address:", u.email || "");
-        if (!newEmail) return; // cancelled
-
-        // Basic validation
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(newEmail)) {
-          const m = "Please enter a valid email address.";
-          if (errorSignupMsg) errorSignupMsg.textContent = m; else alert(m);
-          return;
-        }
-
-        // Confirm
-        if (!confirm(`Change your account email to:\n\n${newEmail}\n\nProceed?`)) return;
-
-        // Try to update
-        try {
-          console.log("Attempting updateEmail to", newEmail);
-          await u.updateEmail(newEmail);
-          // update userdata doc email if you store it
-          try { await db.collection("userdata").doc(u.uid).set({ email: newEmail }, { merge: true }); } catch (e) { console.warn("saving new email to userdata failed", e); }
-          // send verification to the new email
-          try { await u.sendEmailVerification(); } catch (e) { console.warn("sendEmailVerification after update failed", e); }
-          alert("Email changed. A verification email was sent to the new address. Please verify your new email before using protected areas.");
-          // sign out to force re-verify on next sign-in
-          try { await firebase.auth().signOut(); } catch (e) { console.warn("signOut after email change failed", e); }
-          window.location.href = "/settings/login.html";
-          return;
-        } catch (err) {
-          console.error("updateEmail failed:", err);
-          // If requires recent login, prompt for password and reauth, then retry once
-          if (err && err.code === "auth/requires-recent-login") {
-            // ask user to re-authenticate (password prompt)
-            const pw = prompt("For security, please enter your current password to confirm:");
-            if (!pw) {
-              alert("Re-authentication required to change email. Try signing in again and retry.");
-              return;
-            }
-            try {
-              const cred = firebase.auth.EmailAuthProvider.credential(u.email, pw);
-              await u.reauthenticateWithCredential(cred);
-              // retry update
-              try {
-                await u.updateEmail(newEmail);
-                try { await db.collection("userdata").doc(u.uid).set({ email: newEmail }, { merge: true }); } catch(_) {}
-                try { await u.sendEmailVerification(); } catch(_) {}
-                alert("Email changed after re-authentication. Verification sent to new email. Please verify before signing in.");
-                try { await firebase.auth().signOut(); } catch(_) {}
-                window.location.href = "/settings/login.html";
-                return;
-              } catch (err2) {
-                console.error("updateEmail after reauth failed:", err2);
-                const msg = (err2 && err2.code === "auth/email-already-in-use")
-                  ? "That email is already in use. Use a different address."
-                  : (err2 && err2.message) || "Email change failed after re-authentication.";
-                if (errorSignupMsg) errorSignupMsg.textContent = msg; else alert(msg);
-                return;
-              }
-            } catch (reauthErr) {
-              console.error("Re-auth failed:", reauthErr);
-              const msg = "Re-authentication failed. Please sign in again and retry.";
-              if (errorLoginMsg) errorLoginMsg.textContent = msg; else alert(msg);
-              return;
-            }
-          } else if (err && err.code === "auth/email-already-in-use") {
-            const msg = "That email is already in use. Use a different address.";
-            if (errorSignupMsg) errorSignupMsg.textContent = msg; else alert(msg);
-            return;
-          } else if (err && err.message && err.message.toLowerCase().includes("network")) {
-            const msg = "Network issue, try again later.";
-            if (errorSignupMsg) errorSignupMsg.textContent = msg; else alert(msg);
-            return;
-          } else {
-            const msg = err && err.message ? err.message : "Email change failed.";
-            if (errorSignupMsg) errorSignupMsg.textContent = msg; else alert(msg);
-            return;
-          }
-        }
-      });
-    }
-
-  } // end attach handlers block
+  // Change Password (attached when changePasswordBtn exists)
+  if (changePasswordBtn) {
+    changePasswordBtn.addEventListener("click", () => {
+      const u = firebase.auth().currentUser;
+      if (u) {
+        firebase.auth().sendPasswordResetEmail(u.email)
+          .then(() => alert("Reset email sent."))
+          .catch(() => {
+            errorLoginMsg.textContent = "Network issue, try again later.";
+          });
+      }
+    });
+  }
 
   // Delete Account button (delete userdata + auth user)
   if (deleteAccountBtn) {
@@ -522,7 +590,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Save Game Data
+  // Save Game Data (also update Profiles.lastSaved)
   if (saveBtn) {
     saveBtn.addEventListener("click", async () => {
       const u = firebase.auth().currentUser;
@@ -531,13 +599,15 @@ document.addEventListener("DOMContentLoaded", () => {
         await db.collection("userdata").doc(u.uid)
           .set(Object.fromEntries(Object.entries(localStorage)), { merge: true });
         alert("Data saved!");
+        // update profile lastSaved
+        await updateProfileLastSaved(u).catch(e => console.warn("updateProfileLastSaved failed", e));
       } catch {
         alert("Save failed, try again.");
       }
     });
   }
 
-  // Load Game Data
+  // Load Game Data (also update Profiles.lastLoaded)
   if (loadBtn) {
     loadBtn.addEventListener("click", async () => {
       const u = firebase.auth().currentUser;
@@ -548,6 +618,8 @@ document.addEventListener("DOMContentLoaded", () => {
         localStorage.clear();
         Object.entries(snap.data()).forEach(([k,v]) => localStorage.setItem(k, v));
         alert("Data loaded!"); location.reload();
+        // update profile lastLoaded
+        await updateProfileLastLoaded(u).catch(e => console.warn("updateProfileLastLoaded failed", e));
       } catch {
         alert("Load failed, try again.");
       }
