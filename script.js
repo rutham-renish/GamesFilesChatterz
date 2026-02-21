@@ -1,4 +1,4 @@
-// ---------------- auth, signup/signin, delete, save/load, signout (until above Forgot Password) ----------------
+// ---------------- auth, signup/signin, delete, save/load, signout (account features) ----------------
 document.addEventListener("DOMContentLoaded", () => {
   // 0) First-time setup
   if (localStorage.getItem("r-touch") === null) localStorage.setItem("r-touch", "on");
@@ -108,7 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const nameSignupInput     = document.querySelector(".name-signup");
   const termsCheckbox       = document.getElementById("terms-checkbox"); // requires this element in signup HTML
 
-  // change-email button (element must exist in settings HTML)
+  // change-email button (element must exist in settings HTML) — not used now, you said we'll come back
   const changeEmailBtn      = document.getElementById("change-email");
 
   const signInBtn           = document.querySelector(".sign-in-btn");
@@ -126,15 +126,65 @@ document.addEventListener("DOMContentLoaded", () => {
   const clearLocalBtn       = document.getElementById("clear-local-btn");
   const clearFirestoreBtn   = document.getElementById("clear-firestore-btn");
 
+  // Helpers for the reset→verify→delete flow
+  // Key format: "rr_reset_<email_lower>"
+  function resetKeyFor(email) {
+    return "rr_reset_" + (email || "").toLowerCase();
+  }
+  function setResetExpiry(email, msFromNow = 120_000) {
+    try { localStorage.setItem(resetKeyFor(email), String(Date.now() + msFromNow)); } catch (e) { console.warn("localStorage set failed", e); }
+  }
+  function getResetExpiry(email) {
+    const v = localStorage.getItem(resetKeyFor(email));
+    return v ? parseInt(v, 10) || 0 : 0;
+  }
+  function clearResetExpiry(email) {
+    try { localStorage.removeItem(resetKeyFor(email)); } catch (e) { /* ignore */ }
+  }
+
   // Only attach handlers if the account UI exists on this page
   if (emailSigninInput && signInBtn && signUpBtn) {
 
     // Verification UI helpers (setupVerifyUI remains)
     let verifyPoll = null;
     let resendTimer = null;
+    let deleteCountdownTimer = null;
+
     function clearVerifyTimers() {
       if (verifyPoll) { clearInterval(verifyPoll); verifyPoll = null; }
       if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+      if (deleteCountdownTimer) { clearInterval(deleteCountdownTimer); deleteCountdownTimer = null; }
+    }
+
+    // Attempt client-side delete of user + userdata
+    async function attemptDeleteAccountAndData(userObj) {
+      try {
+        const cur = firebase.auth().currentUser || userObj;
+        if (!cur) {
+          console.warn("No current user to delete.");
+          return false;
+        }
+        const uid = cur.uid;
+
+        // Delete userdata doc
+        try { await db.collection("userdata").doc(uid).delete().catch(()=>{}); } catch(e){ console.warn("delete userdata failed", e); }
+
+        // Delete auth user
+        try {
+          await cur.delete();
+        } catch (e) {
+          console.warn("cur.delete() failed:", e);
+          // If deletion fails due to requires-recent-login, sign them out instead.
+          try { await firebase.auth().signOut(); } catch(_) {}
+          return false;
+        }
+        // Remove any local reset flag for that email
+        clearResetExpiry(cur.email);
+        return true;
+      } catch (err) {
+        console.error("attemptDeleteAccountAndData error:", err);
+        return false;
+      }
     }
 
     function setupVerifyUI(userObj) {
@@ -148,10 +198,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (wrapper) wrapper.style.display = "none";
       if (ev) ev.style.display = "block";
-      if (evEmail) evEmail.textContent = (userObj && userObj.email) || "";
+      const email = (userObj && userObj.email) || "";
+      if (evEmail) evEmail.textContent = email;
       if (evStatus) evStatus.textContent = "Verification email sent. Check your inbox.";
 
-      // Resend cooldown 60s
+      // --- Resend cooldown + behavior ---
       let secs = 60;
       if (resendBtn) {
         resendBtn.disabled = true;
@@ -165,13 +216,20 @@ document.addEventListener("DOMContentLoaded", () => {
         resendBtn.onclick = async () => {
           try {
             const cur = firebase.auth().currentUser || userObj;
-            if (cur) await cur.sendEmailVerification();
+            if (cur) {
+              await cur.sendEmailVerification();
+            } else {
+              // as fallback, call sendEmailVerification on userObj if available
+              if (userObj && userObj.sendEmailVerification) await userObj.sendEmailVerification();
+            }
             if (evStatus) evStatus.textContent = "Verification email resent.";
+            // RESET the 2-minute expiry if this reset flow was initiated for this email:
+            setResetExpiry(email, 120000);
           } catch (e) {
             console.error("Resend failed:", e);
             if (evStatus) evStatus.textContent = "Resend failed — try again later.";
           }
-          // restart cooldown
+          // restart local cooldown UI
           secs = 60;
           resendBtn.disabled = true;
           resendBtn.textContent = `Resend (${secs})`;
@@ -184,7 +242,7 @@ document.addEventListener("DOMContentLoaded", () => {
         };
       }
 
-      // Cancel: delete auth user + userdata (by uid) — membership NOT deleted
+      // Cancel: behave as earlier (delete user client-side OR sign out fallback)
       if (cancelBtn) {
         cancelBtn.onclick = async () => {
           try {
@@ -195,17 +253,16 @@ document.addEventListener("DOMContentLoaded", () => {
               clearVerifyTimers();
               return;
             }
-
             const uid = cur.uid;
-
-            // Delete userdata by uid (only)
-            try { await db.collection("userdata").doc(uid).delete().catch(()=>{}); } catch (e) { console.warn("delete userdata failed", e); }
-
-            // delete auth user (client-side)
+            // delete userdata by uid only
+            try { await db.collection("userdata").doc(uid).delete().catch(()=>{}); } catch(e){ console.warn("delete userdata failed", e); }
             try { await cur.delete(); }
             catch (e) {
               console.warn("cur.delete() failed (may require reauth):", e);
               try { await firebase.auth().signOut(); } catch (_) {}
+            } finally {
+              // cleanup any reset expiry flag
+              clearResetExpiry(cur.email);
             }
           } catch (err) {
             console.error("Cancel-delete flow error:", err);
@@ -214,14 +271,76 @@ document.addEventListener("DOMContentLoaded", () => {
             if (ev) ev.style.display = "none";
             if (wrapper) wrapper.style.display = "block";
             clearVerifyTimers();
-            // clear any temp session keys
             sessionStorage.removeItem("rr_pending_fullName");
             sessionStorage.removeItem("rr_just_signed_up");
           }
         };
       }
 
-      // Poll for verification every 3s (stops after ~6 minutes)
+      // --- Deletion countdown logic if this sign-in was preceded by a password-reset ---
+      const resetExpiry = getResetExpiry(email); // 0 if none
+      if (resetExpiry && resetExpiry > Date.now()) {
+        // There is a reset expiry — compute remaining
+        let remainingMs = resetExpiry - Date.now();
+        if (evStatus) evStatus.textContent = `You must verify within ${Math.ceil(remainingMs/1000)}s or your account will be deleted.`;
+        deleteCountdownTimer = setInterval(async () => {
+          remainingMs = resetExpiry - Date.now();
+          if (remainingMs <= 0) {
+            clearVerifyTimers();
+            // Re-check current user state and attempt deletion if still unverified
+            try {
+              const cur = firebase.auth().currentUser || userObj;
+              if (cur) {
+                await cur.reload();
+                if (!cur.emailVerified) {
+                  const ok = await attemptDeleteAccountAndData(cur);
+                  if (ok) {
+                    alert("Account not verified in time — it has been deleted.");
+                    if (window.location) window.location.href = "/settings/login.html";
+                    return;
+                  } else {
+                    // fallback: sign out and show message
+                    try { await firebase.auth().signOut(); } catch(_) {}
+                    alert("Account could not be deleted automatically. Please contact support.");
+                    if (ev) ev.style.display = "none";
+                    if (wrapper) wrapper.style.display = "block";
+                    return;
+                  }
+                } else {
+                  // already verified — cleanup and redirect
+                  clearResetExpiry(email);
+                }
+              }
+            } catch (e) {
+              console.error("delete-on-expiry error:", e);
+            }
+          } else {
+            if (evStatus) evStatus.textContent = `You must verify within ${Math.ceil(remainingMs/1000)}s or your account will be deleted.`;
+          }
+        }, 1000);
+      } else if (resetExpiry && resetExpiry <= Date.now()) {
+        // expiry already passed — attempt immediate deletion
+        (async () => {
+          try {
+            const cur = firebase.auth().currentUser || userObj;
+            if (cur) {
+              await cur.reload();
+              if (!cur.emailVerified) {
+                const ok = await attemptDeleteAccountAndData(cur);
+                if (ok) {
+                  alert("Account not verified in time — it has been deleted.");
+                  if (window.location) window.location.href = "/settings/login.html";
+                  return;
+                } else {
+                  try { await firebase.auth().signOut(); } catch(_) {}
+                }
+              }
+            }
+          } catch(e) { console.error("immediate-delete error:", e); }
+        })();
+      }
+
+      // Poll for verification every 3s (stops after ~6 minutes if not using reset expiry)
       let checks = 0;
       const maxChecks = 120;
       verifyPoll = setInterval(async () => {
@@ -231,18 +350,15 @@ document.addEventListener("DOMContentLoaded", () => {
           if (!cur) return;
           await cur.reload();
           if (cur.emailVerified) {
+            // Verified — cleanup and redirect
             clearVerifyTimers();
-
-            // show verified message briefly then redirect to original target (if any)
+            clearResetExpiry(cur.email);
             if (evStatus) evStatus.textContent = "Verified — redirecting...";
-            const params = new URLSearchParams(window.location.search);
-            const redirect = params.get("redirect");
-
-            // clear short-lived flags
             sessionStorage.removeItem("rr_pending_fullName");
             sessionStorage.removeItem("rr_just_signed_up");
-
             setTimeout(() => {
+              const params = new URLSearchParams(window.location.search);
+              const redirect = params.get("redirect");
               if (redirect) {
                 try { window.location.replace(decodeURIComponent(redirect)); } catch (e) { window.location.href = "/"; }
               } else {
@@ -250,7 +366,8 @@ document.addEventListener("DOMContentLoaded", () => {
               }
             }, 900);
             return;
-          } else if (checks >= maxChecks) {
+          } else if (checks >= maxChecks && !resetExpiry) {
+            // if no reset expiry present, keep the normal long poll behavior
             clearVerifyTimers();
             if (evStatus) evStatus.textContent = "Still waiting for verification. You can resend or cancel.";
           }
@@ -285,16 +402,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const user = cred.user;
 
         // save displayName and userdata immediately
-        try {
-          await user.updateProfile({ displayName: fullName });
-        } catch (e) {
-          console.warn("updateProfile failed:", e);
-        }
-        try {
-          await db.collection("userdata").doc(user.uid).set({ fullName: fullName }, { merge: true });
-        } catch (e) {
-          console.warn("saving userdata failed:", e);
-        }
+        try { await user.updateProfile({ displayName: fullName }); } catch (e) { console.warn("updateProfile failed:", e); }
+        try { await db.collection("userdata").doc(user.uid).set({ fullName: fullName }, { merge: true }); } catch (e) { console.warn("saving userdata failed:", e); }
 
         // send verification email
         try { await user.sendEmailVerification(); } catch (e) { console.warn("sendEmailVerification:", e); }
@@ -340,6 +449,8 @@ document.addEventListener("DOMContentLoaded", () => {
           sessionStorage.setItem("rr_just_signed_up", "1");
           setTimeout(() => sessionStorage.removeItem("rr_just_signed_up"), 10000);
 
+          // If this sign-in follows a password-reset (we stored an expiry key), keep that expiry
+          // (forgot-password sets it). If none present, setupVerifyUI will poll normally.
           setupVerifyUI(user);
           return;
         }
@@ -379,10 +490,13 @@ document.addEventListener("DOMContentLoaded", () => {
       try {
         await firebase.auth().sendPasswordResetEmail(email);
 
+        // IMPORTANT: set a 2-minute expiry marker in localStorage for this email
+        setResetExpiry(email, 120000); // 2 minutes from now (resets on resend)
+
         // Sign out to avoid stale session after reset is sent
         try { await firebase.auth().signOut(); } catch (e) { /* ignore */ }
 
-        alert("Reset email sent. Check your inbox (and spam). You were signed out. After resetting your password, sign in again. If your account is unverified you will be required to verify your email.");
+        alert("Reset email sent. Check your inbox (and spam). You were signed out. After resetting your password, sign in again. If your account is unverified you will be required to verify your email within 2 minutes or the account will be deleted.");
         if (errorLoginMsg) errorLoginMsg.textContent = ""; // clear any message
       } catch (err) {
         console.error("Reset password error:", err);
@@ -408,46 +522,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
-    // ----- Change Email -----
-    if (changeEmailBtn) {
-      changeEmailBtn.addEventListener("click", async () => {
-        const u = firebase.auth().currentUser;
-        if (!u) return alert("Sign in first to change email.");
-
-        // Ask for new email (simple prompt - replace with UI if you want)
-        const newEmail = prompt("Enter your new email address:", u.email || "");
-        if (!newEmail) return;
-
-        // basic validation
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(newEmail)) return alert("Please enter a valid email address.");
-
-        if (!confirm(`Change your account email to:\n\n${newEmail}\n\n Proceed?`)) return;
-
-        try {
-          await u.updateEmail(newEmail);
-          // update userdata doc email if you store email there
-          try {
-            await db.collection("userdata").doc(u.uid).set({ email: newEmail }, { merge: true });
-          } catch (e) { console.warn("saving new email to userdata failed", e); }
-
-          // send verification to the new email
-          try { await u.sendEmailVerification(); } catch (e) { console.warn("sendEmailVerification after update failed", e); }
-
-          alert("Email changed. A verification email was sent to the new address. Please verify your new email before using protected areas.");
-          // sign out to force re-verify on next sign-in
-          try { await firebase.auth().signOut(); } catch (e) { console.warn("signOut after email change failed", e); }
-          window.location.href = "/settings/login.html";
-        } catch (e) {
-          console.error("updateEmail failed:", e);
-          if (e && e.code === "auth/requires-recent-login") {
-            alert("To change your email you must recently sign in. Please sign in again and try changing your email.");
-          } else {
-            alert("Email change failed: " + (e && e.message ? e.message : "Unknown error"));
-          }
-        }
-      });
-    }
+    // NOTE: Change email feature paused per your last note (we can re-enable/modify later)
   } // end attach handlers block
 
   // Delete Account button (delete userdata only)
