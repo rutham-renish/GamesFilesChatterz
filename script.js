@@ -26,7 +26,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const db = firebase.firestore();
 
-  // UI helpers: signed-in / signed-out (membership removed)
+  // UI helpers: signed-in / signed-out
   const userFullNameSpan = document.getElementById("user-fullname");
 
   async function handleSignedIn(user) {
@@ -108,6 +108,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const nameSignupInput     = document.querySelector(".name-signup");
   const termsCheckbox       = document.getElementById("terms-checkbox"); // requires this element in signup HTML
 
+  // NEW: change-email button (element must exist in settings HTML)
+  const changeEmailBtn      = document.getElementById("change-email");
+
   const signInBtn           = document.querySelector(".sign-in-btn");
   const signUpBtn           = document.querySelector(".sign-up-btn");
   const forgotPasswordBtn   = document.querySelector(".forgot-password-btn");
@@ -132,6 +135,31 @@ document.addEventListener("DOMContentLoaded", () => {
     function clearVerifyTimers() {
       if (verifyPoll) { clearInterval(verifyPoll); verifyPoll = null; }
       if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+    }
+
+    // show a simple verification notice when we cannot perform a full verify flow (e.g. after password reset)
+    function showVerifyNotice(email) {
+      clearVerifyTimers();
+      const wrapper = document.querySelector(".wrapper");
+      const ev = document.getElementById("email-verify");
+      const evEmail = document.getElementById("ev-email");
+      const evStatus = document.getElementById("ev-status");
+      const resendBtn = document.getElementById("ev-resend");
+      const cancelBtn = document.getElementById("ev-cancel");
+
+      if (wrapper) wrapper.style.display = "none";
+      if (ev) ev.style.display = "block";
+      if (evEmail) evEmail.textContent = email || "";
+      if (evStatus) evStatus.textContent = "We've sent a password-reset. If your email is unverified, please verify your email using the verification link sent earlier (or check spam).";
+
+      // Disable resend because we don't have a signed-in user to resend from
+      if (resendBtn) { resendBtn.disabled = true; resendBtn.textContent = "Resend (sign-in required)"; }
+      if (cancelBtn) {
+        cancelBtn.onclick = () => {
+          if (ev) ev.style.display = "none";
+          if (wrapper) wrapper.style.display = "block";
+        };
+      }
     }
 
     function setupVerifyUI(userObj) {
@@ -379,6 +407,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // Inform user: password reset does NOT verify email.
         if (errorLoginMsg) errorLoginMsg.textContent = "Password reset sent. If your email isn't verified, you'll still need to verify it to access protected pages.";
+
+        // Additionally, show a verification notice so user knows about verification requirement.
+        // We cannot programmatically resend verification (no signed-in user), but we can inform the user.
+        showVerifyNotice(email);
+
       } catch (err) {
         console.error("Reset password error:", err);
         if (err.code === "auth/user-not-found") {
@@ -402,9 +435,50 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       });
     }
-  }
 
-  // Delete Account button (delete userdata only; membership not touched)
+    // ----- NEW: Change Email -----
+    if (changeEmailBtn) {
+      changeEmailBtn.addEventListener("click", async () => {
+        const u = firebase.auth().currentUser;
+        if (!u) return alert("Sign in first to change email.");
+
+        // Ask for new email (simple prompt - replace with UI if you want)
+        const newEmail = prompt("Enter your new email address:", u.email || "");
+        if (!newEmail) return;
+
+        // basic validation
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(newEmail)) return alert("Please enter a valid email address.");
+
+        if (!confirm(`Change your account email to:\n\n${newEmail}\n\n Proceed?`)) return;
+
+        try {
+          await u.updateEmail(newEmail);
+          // update userdata doc email if you store email there
+          try {
+            await db.collection("userdata").doc(u.uid).set({ email: newEmail }, { merge: true });
+          } catch (e) { console.warn("saving new email to userdata failed", e); }
+
+          // send verification to the new email
+          try { await u.sendEmailVerification(); } catch (e) { console.warn("sendEmailVerification after update failed", e); }
+
+          alert("Email changed. A verification email was sent to the new address. Please verify your new email before using protected areas.");
+          // sign out to force re-verify on next sign-in
+          try { await firebase.auth().signOut(); } catch (e) { console.warn("signOut after email change failed", e); }
+          window.location.href = "/settings/login.html";
+        } catch (e) {
+          console.error("updateEmail failed:", e);
+          if (e && e.code === "auth/requires-recent-login") {
+            alert("To change your email you must recently sign in. Please sign in again and try changing your email.");
+          } else {
+            alert("Email change failed: " + (e && e.message ? e.message : "Unknown error"));
+          }
+        }
+      });
+    }
+  } // end attach handlers block
+
+  // Delete Account button (delete userdata only)
   if (deleteAccountBtn) {
     deleteAccountBtn.addEventListener("click", async () => {
       const u = firebase.auth().currentUser;
