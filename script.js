@@ -108,7 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const nameSignupInput     = document.querySelector(".name-signup");
   const termsCheckbox       = document.getElementById("terms-checkbox"); // requires this element in signup HTML
 
-  // NEW: change-email button (element must exist in settings HTML)
+  // change-email button (element must exist in settings HTML)
   const changeEmailBtn      = document.getElementById("change-email");
 
   const signInBtn           = document.querySelector(".sign-in-btn");
@@ -129,37 +129,12 @@ document.addEventListener("DOMContentLoaded", () => {
   // Only attach handlers if the account UI exists on this page
   if (emailSigninInput && signInBtn && signUpBtn) {
 
-    // Verification UI helpers
+    // Verification UI helpers (setupVerifyUI remains)
     let verifyPoll = null;
     let resendTimer = null;
     function clearVerifyTimers() {
       if (verifyPoll) { clearInterval(verifyPoll); verifyPoll = null; }
       if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
-    }
-
-    // show a simple verification notice when we cannot perform a full verify flow (e.g. after password reset)
-    function showVerifyNotice(email) {
-      clearVerifyTimers();
-      const wrapper = document.querySelector(".wrapper");
-      const ev = document.getElementById("email-verify");
-      const evEmail = document.getElementById("ev-email");
-      const evStatus = document.getElementById("ev-status");
-      const resendBtn = document.getElementById("ev-resend");
-      const cancelBtn = document.getElementById("ev-cancel");
-
-      if (wrapper) wrapper.style.display = "none";
-      if (ev) ev.style.display = "block";
-      if (evEmail) evEmail.textContent = email || "";
-      if (evStatus) evStatus.textContent = "We've sent a password-reset. If your email is unverified, please verify your email using the verification link sent earlier (or check spam).";
-
-      // Disable resend because we don't have a signed-in user to resend from
-      if (resendBtn) { resendBtn.disabled = true; resendBtn.textContent = "Resend (sign-in required)"; }
-      if (cancelBtn) {
-        cancelBtn.onclick = () => {
-          if (ev) ev.style.display = "none";
-          if (wrapper) wrapper.style.display = "block";
-        };
-      }
     }
 
     function setupVerifyUI(userObj) {
@@ -403,15 +378,12 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       try {
         await firebase.auth().sendPasswordResetEmail(email);
-        alert("Reset email sent. Check your inbox (and spam).");
 
-        // Inform user: password reset does NOT verify email.
-        if (errorLoginMsg) errorLoginMsg.textContent = "Password reset sent. If your email isn't verified, you'll still need to verify it to access protected pages.";
+        // Sign out to avoid stale session after reset is sent
+        try { await firebase.auth().signOut(); } catch (e) { /* ignore */ }
 
-        // Additionally, show a verification notice so user knows about verification requirement.
-        // We cannot programmatically resend verification (no signed-in user), but we can inform the user.
-        showVerifyNotice(email);
-
+        alert("Reset email sent. Check your inbox (and spam). You were signed out. After resetting your password, sign in again. If your account is unverified you will be required to verify your email.");
+        if (errorLoginMsg) errorLoginMsg.textContent = ""; // clear any message
       } catch (err) {
         console.error("Reset password error:", err);
         if (err.code === "auth/user-not-found") {
@@ -436,7 +408,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
-    // ----- NEW: Change Email -----
+    // ----- Change Email -----
     if (changeEmailBtn) {
       changeEmailBtn.addEventListener("click", async () => {
         const u = firebase.auth().currentUser;
