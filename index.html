@@ -34,6 +34,13 @@
     <div class="reference">
       <p>You can play some games here. If you want a game added, report a problem or have a Really Random Quote, <a data-umami-event="Portal" href="https://therrweb.atlassian.net/helpcenter/support/">Go to R-Jira Support</a> Games are in alphabetical order</p>
     </div>
+    <h2>Really Random Quotes</h2>
+    <div class="quote-box" id="quote-display"></div>
+
+    <button id="expand-button" onclick="showAllQuotes()">See All Quotes</button>
+    <button id="collapse-button" onclick="collapseQuotes()" style="display: none;">Collapse</button>
+
+    <div class="quote-list" id="all-quotes"></div>
     <h2>Our Games</h2>
     <div class="gallery">
       <a href="/games/2048/" data-umami-event="2048" class="game-thumbnail">
