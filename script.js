@@ -1,8 +1,11 @@
 // ---------------- auth, signup/signin, delete, save/load, signout (account features + Profiles) ----------------
 document.addEventListener("DOMContentLoaded", () => {
+  // 0) First-time setup
   if (localStorage.getItem("r-touch") === null) localStorage.setItem("r-touch", "on");
 
+  // --- Helpers ----------------------------------------------------------------
   function formatTimestampForField(d = new Date()) {
+    // dd.mm.yyyy_hh.mm.ss
     const z = n => String(n).padStart(2, "0");
     return `${z(d.getDate())}.${z(d.getMonth() + 1)}.${d.getFullYear()}_${z(d.getHours())}.${z(d.getMinutes())}.${z(d.getSeconds())}`;
   }
@@ -13,71 +16,153 @@ document.addEventListener("DOMContentLoaded", () => {
     return verified ? e : `UNVERIFIED ${e}`;
   }
 
+  function rrCleanEmail(v) {
+    return String(v || "").trim().toLowerCase();
+  }
+
+  function rrDbg(...args) {
+    console.log("[RR Profiles]", ...args);
+  }
+
+  function rrWarn(...args) {
+    console.warn("[RR Profiles]", ...args);
+  }
+
+  function rrErr(...args) {
+    console.error("[RR Profiles]", ...args);
+  }
+
+  let rrLastAuthEmail = "";
+
+  function getEmailForProfile(user, fallbackEmail = "") {
+    const fromUser =
+      rrCleanEmail(user && user.email) ||
+      rrCleanEmail(user && user.providerData && user.providerData.find(p => p && p.email && rrCleanEmail(p.email)).email) ||
+      "";
+
+    const fromInput =
+      rrCleanEmail(document.querySelector(".email-signin") && document.querySelector(".email-signin").value) ||
+      rrCleanEmail(document.querySelector(".email-signup") && document.querySelector(".email-signup").value) ||
+      rrCleanEmail(fallbackEmail) ||
+      rrCleanEmail(rrLastAuthEmail);
+
+    const email = fromUser || fromInput;
+    rrDbg("getEmailForProfile", { fromUser, fromInput, result: email });
+    return email;
+  }
+
+  async function writeProfileDoc(docId, data, label) {
+    if (!docId) {
+      rrWarn(`${label}: missing docId`, data);
+      return false;
+    }
+    try {
+      rrDbg(`${label}: writing`, { docId, keys: Object.keys(data || {}) });
+      await db.collection("Profiles").doc(docId).set(data, { merge: true });
+      rrDbg(`${label}: write OK`, docId);
+      return true;
+    } catch (err) {
+      rrErr(`${label}: write FAILED`, {
+        docId,
+        code: err && err.code,
+        message: err && err.message,
+        err
+      });
+      return false;
+    }
+  }
+
   async function deleteProfileDocsForEmail(email) {
-    if (!email) return;
-    const verifiedId = profileDocIdForEmail(email, true);
-    const unverifiedId = profileDocIdForEmail(email, false);
+    const e = rrCleanEmail(email);
+    if (!e) {
+      rrWarn("deleteProfileDocsForEmail: missing email");
+      return;
+    }
+    rrDbg("deleteProfileDocsForEmail", e);
     await Promise.all([
-      db.collection("Profiles").doc(verifiedId).delete().catch(() => {}),
-      db.collection("Profiles").doc(unverifiedId).delete().catch(() => {})
+      db.collection("Profiles").doc(profileDocIdForEmail(e, true)).delete().catch(() => {}),
+      db.collection("Profiles").doc(profileDocIdForEmail(e, false)).delete().catch(() => {})
     ]);
   }
 
   async function getExistingProfileDataForEmail(email) {
-    if (!email) return null;
-    const verifiedId = profileDocIdForEmail(email, true);
-    const unverifiedId = profileDocIdForEmail(email, false);
+    const e = rrCleanEmail(email);
+    if (!e) return null;
 
-    const verifiedSnap = await db.collection("Profiles").doc(verifiedId).get().catch(() => null);
+    rrDbg("getExistingProfileDataForEmail", e);
+
+    const verifiedId = profileDocIdForEmail(e, true);
+    const unverifiedId = profileDocIdForEmail(e, false);
+
+    const verifiedSnap = await db.collection("Profiles").doc(verifiedId).get().catch(err => {
+      rrWarn("verified profile get failed", {
+        email: e,
+        code: err && err.code,
+        message: err && err.message
+      });
+      return null;
+    });
     if (verifiedSnap && verifiedSnap.exists) return verifiedSnap.data() || {};
 
-    const unverifiedSnap = await db.collection("Profiles").doc(unverifiedId).get().catch(() => null);
+    const unverifiedSnap = await db.collection("Profiles").doc(unverifiedId).get().catch(err => {
+      rrWarn("unverified profile get failed", {
+        email: e,
+        code: err && err.code,
+        message: err && err.message
+      });
+      return null;
+    });
     if (unverifiedSnap && unverifiedSnap.exists) return unverifiedSnap.data() || {};
 
     return null;
   }
 
-  async function writeProfileDoc(docId, data, label) {
-    if (!docId) throw new Error("Missing Profiles docId");
-    try {
-      await db.collection("Profiles").doc(docId).set(data, { merge: true });
-      console.log(`Profiles write OK [${label}]:`, docId);
-      return true;
-    } catch (err) {
-      console.error(`Profiles write FAILED [${label}]:`, docId, err);
+  async function createSignupProfileDoc(user, fullName, emailHint = "") {
+    const email = getEmailForProfile(user, emailHint);
+    if (!email) {
+      rrErr("createSignupProfileDoc: no email found", { user });
       return false;
     }
-  }
 
-  async function createSignupProfileDoc(user, fullName) {
-    if (!user || !user.email) return false;
-    const email = String(user.email).trim().toLowerCase();
     const docId = profileDocIdForEmail(email, false);
     const now = new Date();
 
-    return writeProfileDoc(
-      docId,
-      {
-        name: fullName || user.displayName || "",
-        email,
-        uid: user.uid,
-        accountCreated: formatTimestampForField(now),
-        accountCreatedTS: firebase.firestore.Timestamp.now(),
-        lastSignedIn: formatTimestampForField(now),
-        lastSignedInTS: firebase.firestore.Timestamp.now(),
-        verified: false
-      },
-      "signup"
-    );
+    return writeProfileDoc(docId, {
+      name: fullName || (user && user.displayName) || "",
+      email,
+      uid: user.uid,
+      accountCreated: formatTimestampForField(now),
+      accountCreatedTS: firebase.firestore.Timestamp.now(),
+      lastSignedIn: formatTimestampForField(now),
+      lastSignedInTS: firebase.firestore.Timestamp.now(),
+      verified: false
+    }, "signup");
   }
 
-  async function syncProfileDocForUser(user) {
-    if (!user || !user.email) return false;
+  async function syncProfileDocForUser(user, emailHint = "") {
+    if (!user) {
+      rrWarn("syncProfileDocForUser: missing user");
+      return false;
+    }
 
-    const email = String(user.email).trim().toLowerCase();
-    const docId = profileDocIdForEmail(email, !!user.emailVerified);
+    const email = getEmailForProfile(user, emailHint);
+    if (!email) {
+      rrErr("syncProfileDocForUser: no email found", { user });
+      return false;
+    }
+
+    const verified = !!user.emailVerified;
+    const docId = profileDocIdForEmail(email, verified);
     const now = new Date();
-    const existing = await getExistingProfileDataForEmail(email).catch(() => null);
+
+    const existing = await getExistingProfileDataForEmail(email).catch(err => {
+      rrWarn("existing profile lookup failed", {
+        email,
+        code: err && err.code,
+        message: err && err.message
+      });
+      return null;
+    });
 
     const payload = {
       name: user.displayName || (existing && existing.name) || "",
@@ -85,34 +170,36 @@ document.addEventListener("DOMContentLoaded", () => {
       uid: user.uid,
       lastSignedIn: formatTimestampForField(now),
       lastSignedInTS: firebase.firestore.Timestamp.now(),
-      verified: !!user.emailVerified
+      verified
     };
 
     if (existing && existing.accountCreated) payload.accountCreated = existing.accountCreated;
     if (existing && existing.accountCreatedTS) payload.accountCreatedTS = existing.accountCreatedTS;
 
-    const ok = await writeProfileDoc(docId, payload, "sync");
-    return ok;
+    return writeProfileDoc(docId, payload, "sync");
   }
 
   async function migrateProfileDocToVerifiedIfNeeded(user) {
     if (!user || !user.email || !user.emailVerified) return false;
 
-    const email = String(user.email).trim().toLowerCase();
+    const email = rrCleanEmail(user.email);
     const unverifiedId = profileDocIdForEmail(email, false);
     const verifiedId = profileDocIdForEmail(email, true);
+
+    rrDbg("migrateProfileDocToVerifiedIfNeeded", { email, unverifiedId, verifiedId });
 
     try {
       const unSnap = await db.collection("Profiles").doc(unverifiedId).get();
       if (!unSnap.exists) {
-        await syncProfileDocForUser(user);
+        rrDbg("no unverified doc found, syncing verified doc instead");
+        await syncProfileDocForUser(user, email);
         return true;
       }
 
       const data = unSnap.data() || {};
       const now = new Date();
 
-      await writeProfileDoc(verifiedId, {
+      const ok = await writeProfileDoc(verifiedId, {
         ...data,
         name: user.displayName || data.name || "",
         email,
@@ -124,18 +211,36 @@ document.addEventListener("DOMContentLoaded", () => {
         lastSignedInTS: firebase.firestore.Timestamp.now()
       }, "migrate-to-verified");
 
-      await db.collection("Profiles").doc(unverifiedId).delete().catch(() => {});
-      console.log("Profiles migrated:", unverifiedId, "->", verifiedId);
-      return true;
+      if (ok) {
+        await db.collection("Profiles").doc(unverifiedId).delete().catch(err => {
+          rrWarn("delete unverified doc failed", {
+            email,
+            code: err && err.code,
+            message: err && err.message
+          });
+        });
+      }
+
+      return ok;
     } catch (err) {
-      console.error("migrateProfileDocToVerifiedIfNeeded failed:", err);
+      rrErr("migrateProfileDocToVerifiedIfNeeded failed", {
+        email,
+        code: err && err.code,
+        message: err && err.message,
+        err
+      });
       return false;
     }
   }
 
   async function updateProfileLastSaved(user) {
-    if (!user || !user.email) return false;
-    const email = String(user.email).trim().toLowerCase();
+    if (!user) return false;
+    const email = getEmailForProfile(user);
+    if (!email) {
+      rrErr("updateProfileLastSaved: no email");
+      return false;
+    }
+
     const docId = profileDocIdForEmail(email, !!user.emailVerified);
     const now = new Date();
     return writeProfileDoc(docId, {
@@ -145,8 +250,13 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function updateProfileLastLoaded(user) {
-    if (!user || !user.email) return false;
-    const email = String(user.email).trim().toLowerCase();
+    if (!user) return false;
+    const email = getEmailForProfile(user);
+    if (!email) {
+      rrErr("updateProfileLastLoaded: no email");
+      return false;
+    }
+
     const docId = profileDocIdForEmail(email, !!user.emailVerified);
     const now = new Date();
     return writeProfileDoc(docId, {
@@ -155,6 +265,33 @@ document.addEventListener("DOMContentLoaded", () => {
     }, "lastLoaded");
   }
 
+  window.RRProfilesDebug = {
+    logCurrentUser() {
+      const u = firebase.auth().currentUser;
+      rrDbg("currentUser", {
+        uid: u && u.uid,
+        email: u && u.email,
+        verified: u && u.emailVerified,
+        providerData: u && u.providerData
+      });
+    },
+    async testSync() {
+      const u = firebase.auth().currentUser;
+      rrDbg("testSync start");
+      if (!u) return rrWarn("testSync: no current user");
+      await syncProfileDocForUser(u);
+      rrDbg("testSync done");
+    },
+    async testSaveStamp() {
+      const u = firebase.auth().currentUser;
+      rrDbg("testSaveStamp start");
+      if (!u) return rrWarn("testSaveStamp: no current user");
+      await updateProfileLastSaved(u);
+      rrDbg("testSaveStamp done");
+    }
+  };
+
+  // --- Firebase Initialization -----------------------------------------------
   const firebaseConfig = {
     apiKey: "AIzaSyB1OXqvU6bi9cp-aPs6AGNnCaTGwHtkuUs",
     authDomain: "therrweb.firebaseapp.com",
@@ -168,18 +305,22 @@ document.addEventListener("DOMContentLoaded", () => {
     firebase.initializeApp(firebaseConfig);
   }
 
+  // Force LOCAL persistence
   firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error);
 
+  // Public pages that DO NOT require auth
   const publicPages = ["/", "/index.html", "/settings/login.html"];
   const currentPath = window.location.pathname;
 
   const db = firebase.firestore();
 
+  // --- UI helpers ------------------------------------------------------------
   const userFullNameSpan = document.getElementById("user-fullname");
 
   async function handleSignedIn(user) {
     try {
       if (userFullNameSpan) userFullNameSpan.textContent = user.displayName || "";
+
       await syncProfileDocForUser(user);
 
       const signedOutView = document.getElementById("auth-container");
@@ -193,8 +334,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       if (userEmailSpan) userEmailSpan.textContent = user.email;
       if (userUidSpan) userUidSpan.textContent = user.uid;
+
+      rrDbg("handleSignedIn complete", { uid: user.uid, email: user.email, verified: user.emailVerified });
     } catch (err) {
-      console.error("handleSignedIn error:", err);
+      rrErr("handleSignedIn error:", err);
       handleSignedOut();
     }
   }
@@ -209,6 +352,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // Unified auth-state handling: block unverified users (unless just-signed-up in this tab short window)
   async function unifiedAuthHandler(user) {
     if (!user) {
       handleSignedOut();
@@ -219,18 +363,19 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    try { await user.reload(); } catch (e) { console.warn("user.reload() failed:", e); }
+    try { await user.reload(); } catch (e) { rrWarn("user.reload() failed:", e); }
 
     const justSignedUp = sessionStorage.getItem("rr_just_signed_up") === "1";
 
     if (!user.emailVerified) {
-      console.log("Unverified User");
+      rrDbg("Unverified User", { uid: user.uid, email: user.email });
+
       if (justSignedUp) {
         handleSignedOut();
         return;
       }
 
-      try { await firebase.auth().signOut(); } catch (e) { console.warn("Auto sign-out failed:", e); }
+      try { await firebase.auth().signOut(); } catch (e) { rrWarn("Auto sign-out failed:", e); }
       handleSignedOut();
       if (!publicPages.includes(currentPath)) {
         const target = window.location.pathname + window.location.search + window.location.hash;
@@ -239,20 +384,21 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    console.log("Verified User");
+    rrDbg("Verified User", { uid: user.uid, email: user.email });
     await handleSignedIn(user);
   }
 
   firebase.auth().onAuthStateChanged(async (u) => {
-    try { await unifiedAuthHandler(u); } catch (e) { console.error("unifiedAuthHandler error:", e); handleSignedOut(); }
+    try { await unifiedAuthHandler(u); } catch (e) { rrErr("unifiedAuthHandler error:", e); handleSignedOut(); }
   });
 
+  // --- Page element refs ----------------------------------------------------
   const emailSigninInput = document.querySelector(".email-signin");
   const passwordSigninInput = document.querySelector(".password-signin");
   const emailSignupInput = document.querySelector(".email-signup");
   const passwordSignupInput = document.querySelector(".password-signup");
   const nameSignupInput = document.querySelector(".name-signup");
-  const termsCheckbox = document.getElementById("terms-checkbox");
+  const termsCheckbox = document.getElementById("terms-checkbox"); // optional
 
   const signInBtn = document.querySelector(".sign-in-btn");
   const signUpBtn = document.querySelector(".sign-up-btn");
@@ -269,6 +415,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const clearLocalBtn = document.getElementById("clear-local-btn");
   const clearFirestoreBtn = document.getElementById("clear-firestore-btn");
 
+  // Verification UI helpers (simple polling; no deletion timers)
   let verifyPoll = null;
   let resendTimer = null;
   function clearVerifyTimers() {
@@ -290,6 +437,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (evEmail) evEmail.textContent = (userObj && userObj.email) || "";
     if (evStatus) evStatus.textContent = "Verification email sent. Check your inbox.";
 
+    // Resend cooldown 60s
     let secs = 60;
     if (resendBtn) {
       resendBtn.disabled = true;
@@ -312,10 +460,11 @@ document.addEventListener("DOMContentLoaded", () => {
           if (cur) await cur.sendEmailVerification();
           if (evStatus) evStatus.textContent = "Verification email resent.";
         } catch (e) {
-          console.error("Resend failed:", e);
+          rrErr("Resend failed:", e);
           if (evStatus) evStatus.textContent = "Resend failed — try again later.";
         }
 
+        // restart cooldown UI
         secs = 60;
         resendBtn.disabled = true;
         resendBtn.textContent = `Resend (${secs})`;
@@ -334,6 +483,7 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
 
+    // Cancel: delete auth user + userdata + Profiles docs
     if (cancelBtn) {
       cancelBtn.onclick = async () => {
         try {
@@ -348,16 +498,20 @@ document.addEventListener("DOMContentLoaded", () => {
           const uid = cur.uid;
           const email = cur.email || "";
 
-          try { await db.collection("userdata").doc(uid).delete().catch(() => {}); } catch (e) { console.warn("delete userdata failed", e); }
-          await deleteProfileDocsForEmail(email).catch(e => console.warn("delete profiles failed", e));
+          // Delete userdata by uid only
+          try { await db.collection("userdata").doc(uid).delete().catch(() => {}); } catch (e) { rrWarn("delete userdata failed", e); }
 
+          // Delete profile docs too
+          await deleteProfileDocsForEmail(email).catch(e => rrWarn("delete profiles failed", e));
+
+          // delete auth user (client-side)
           try { await cur.delete(); }
           catch (e) {
-            console.warn("cur.delete() failed (may require reauth):", e);
+            rrWarn("cur.delete() failed (may require reauth):", e);
             try { await firebase.auth().signOut(); } catch (_) {}
           }
         } catch (err) {
-          console.error("Cancel-delete flow error:", err);
+          rrErr("Cancel-delete flow error:", err);
           try { await firebase.auth().signOut(); } catch (_) {}
         } finally {
           if (ev) ev.style.display = "none";
@@ -369,6 +523,7 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
 
+    // Poll for verification every 3s (stops after ~6 minutes)
     let checks = 0;
     const maxChecks = 120;
     verifyPoll = setInterval(async () => {
@@ -380,8 +535,9 @@ document.addEventListener("DOMContentLoaded", () => {
         if (cur.emailVerified) {
           clearVerifyTimers();
 
-          try { await migrateProfileDocToVerifiedIfNeeded(cur); } catch (e) { console.warn("migrateProfileDocToVerifiedIfNeeded after verify failed", e); }
-          try { await syncProfileDocForUser(cur); } catch (e) { console.warn("syncProfileDocForUser after verify failed", e); }
+          // Move profile doc if needed (UNVERIFIED -> verified email id)
+          try { await migrateProfileDocToVerifiedIfNeeded(cur); } catch (e) { rrWarn("migrateProfileDocToVerifiedIfNeeded after verify failed", e); }
+          try { await syncProfileDocForUser(cur); } catch (e) { rrWarn("syncProfileDocForUser after verify failed", e); }
 
           if (evStatus) evStatus.textContent = "Verified — redirecting...";
           const params = new URLSearchParams(window.location.search);
@@ -403,18 +559,21 @@ document.addEventListener("DOMContentLoaded", () => {
           if (evStatus) evStatus.textContent = "Still waiting for verification. You can resend or cancel.";
         }
       } catch (err) {
-        console.error("Verification poll error:", err);
+        rrErr("Verification poll error:", err);
       }
     }, 3000);
-  }
+  } // end setupVerifyUI
 
+  // ---------- SIGN UP ----------
   if (signUpBtn) {
+    signUpBtn.removeEventListener && signUpBtn.removeEventListener("click", null);
     signUpBtn.addEventListener("click", async () => {
       const fullName = (nameSignupInput && nameSignupInput.value || "").trim();
       const email = (emailSignupInput && emailSignupInput.value || "").trim();
       const pwd = (passwordSignupInput && passwordSignupInput.value || "");
       if (errorSignupMsg) errorSignupMsg.textContent = "";
 
+      // Require Terms & Conditions checkbox
       if (!termsCheckbox || !termsCheckbox.checked) {
         if (errorSignupMsg) errorSignupMsg.textContent = "You must accept the Terms & Conditions to sign up.";
         return;
@@ -426,22 +585,33 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       try {
+        rrLastAuthEmail = email;
+        rrDbg("SIGN UP clicked", { email, fullName });
+
         const cred = await firebase.auth().createUserWithEmailAndPassword(email, pwd);
         const user = cred.user;
 
-        try { await user.updateProfile({ displayName: fullName }); } catch (e) { console.warn("updateProfile failed:", e); }
-        try { await db.collection("userdata").doc(user.uid).set({ fullName: fullName }, { merge: true }); } catch (e) { console.warn("saving userdata failed:", e); }
+        rrDbg("SIGN UP success", { uid: user.uid, email: user.email, verified: user.emailVerified });
 
-        await createSignupProfileDoc(user, fullName);
+        try { await user.updateProfile({ displayName: fullName }); } catch (e) { rrWarn("updateProfile failed:", e); }
+        try { await db.collection("userdata").doc(user.uid).set({ fullName: fullName }, { merge: true }); } catch (e) { rrWarn("saving userdata failed:", e); }
 
-        try { await user.sendEmailVerification(); } catch (e) { console.warn("sendEmailVerification:", e); }
+        // Profiles doc: UNVERIFIED email
+        try {
+          await createSignupProfileDoc(user, fullName, email);
+        } catch (e) {
+          rrErr("Profiles doc creation failed:", e);
+        }
+
+        try { await user.sendEmailVerification(); } catch (e) { rrWarn("sendEmailVerification:", e); }
 
         sessionStorage.setItem("rr_just_signed_up", "1");
         setTimeout(() => sessionStorage.removeItem("rr_just_signed_up"), 10000);
 
         setupVerifyUI(user);
+
       } catch (err) {
-        console.error("signup error:", err);
+        rrErr("signup error:", err);
         if (errorSignupMsg) {
           if (err.code === "auth/email-already-in-use") {
             errorSignupMsg.textContent = "Email already used, try to Sign IN";
@@ -455,21 +625,29 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // ---------- SIGN IN ----------
   if (signInBtn) {
+    signInBtn.removeEventListener && signInBtn.removeEventListener("click", null);
     signInBtn.addEventListener("click", async () => {
       const email = (emailSigninInput && emailSigninInput.value || "").trim();
       const pwd = (passwordSigninInput && passwordSigninInput.value) || "";
       if (errorLoginMsg) errorLoginMsg.textContent = "";
 
       try {
+        rrLastAuthEmail = email;
+        rrDbg("SIGN IN clicked", { email });
+
         const cred = await firebase.auth().signInWithEmailAndPassword(email, pwd);
         const user = cred.user;
+
         await user.reload();
 
         if (user.emailVerified) {
+          rrDbg("SIGN IN verified", { uid: user.uid, email: user.email });
           console.log("Verified User");
-          await migrateProfileDocToVerifiedIfNeeded(user).catch(e => console.warn("migrateProfileDocToVerifiedIfNeeded signIn", e));
-          await syncProfileDocForUser(user).catch(e => console.warn("syncProfileDocForUser signIn", e));
+
+          await migrateProfileDocToVerifiedIfNeeded(user).catch(e => rrWarn("migrateProfileDocToVerifiedIfNeeded signIn", e));
+          await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser signIn", e));
 
           const params = new URLSearchParams(window.location.search);
           const redirect = params.get("redirect");
@@ -479,10 +657,12 @@ document.addEventListener("DOMContentLoaded", () => {
             await handleSignedIn(user);
           }
         } else {
+          rrDbg("SIGN IN unverified", { uid: user.uid, email: user.email });
           console.log("Unverified User");
-          try { await user.sendEmailVerification(); } catch (e) { console.warn("sendEmailVerification:", e); }
 
-          await syncProfileDocForUser(user).catch(e => console.warn("syncProfileDocForUser unverified signIn", e));
+          try { await user.sendEmailVerification(); } catch (e) { rrWarn("sendEmailVerification:", e); }
+
+          await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser unverified signIn", e));
 
           sessionStorage.setItem("rr_just_signed_up", "1");
           setTimeout(() => sessionStorage.removeItem("rr_just_signed_up"), 10000);
@@ -490,8 +670,9 @@ document.addEventListener("DOMContentLoaded", () => {
           setupVerifyUI(user);
           return;
         }
+
       } catch (err) {
-        console.error("signin error", err);
+        rrErr("signin error", err);
         if (errorLoginMsg) {
           if (["auth/invalid-email", "auth/user-not-found", "auth/wrong-password"].includes(err.code)) {
             errorLoginMsg.textContent = "Incorrect email or password.";
@@ -507,6 +688,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Forgot Password
   if (forgotPasswordBtn) {
     forgotPasswordBtn.addEventListener("click", async () => {
       const email = emailSigninInput.value.trim();
@@ -515,13 +697,17 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       try {
+        rrLastAuthEmail = email;
+        rrDbg("FORGOT PASSWORD clicked", { email });
+
         await firebase.auth().sendPasswordResetEmail(email);
+
         try { await firebase.auth().signOut(); } catch (e) { /* ignore */ }
 
         alert("Reset email sent. Check your inbox (and spam). You were signed out. After resetting your password, sign in again. If your account is unverified you will be required to verify your email.");
         if (errorLoginMsg) errorLoginMsg.textContent = "";
       } catch (err) {
-        console.error("Reset password error:", err);
+        rrErr("Reset password error:", err);
         if (err.code === "auth/user-not-found") {
           errorLoginMsg.textContent = "No account found with that email.";
         } else {
@@ -531,10 +717,12 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Change Password
   if (changePasswordBtn) {
     changePasswordBtn.addEventListener("click", () => {
       const u = firebase.auth().currentUser;
       if (u) {
+        rrDbg("CHANGE PASSWORD clicked", { uid: u.uid, email: u.email });
         firebase.auth().sendPasswordResetEmail(u.email)
           .then(() => alert("Reset email sent."))
           .catch(() => {
@@ -544,6 +732,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Delete Account button (delete userdata + auth user + Profiles docs)
   if (deleteAccountBtn) {
     deleteAccountBtn.addEventListener("click", async () => {
       const u = firebase.auth().currentUser;
@@ -551,13 +740,16 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!confirm("Delete account AND all your cloud data?")) return;
       try {
         const uid = u.uid;
+        const email = u.email || "";
+
         await db.collection("userdata").doc(uid).delete().catch(() => {});
-        await deleteProfileDocsForEmail(u.email || "").catch(e => console.warn("delete profiles failed", e));
+        await deleteProfileDocsForEmail(email).catch(e => rrWarn("delete profiles failed", e));
+
         await u.delete();
         alert("Deleted account & data.");
         location.reload();
       } catch (e) {
-        console.error("Error deleting account & data:", e);
+        rrErr("Error deleting account & data:", e);
         if (e && e.code === "auth/requires-recent-login") {
           alert("Unable to delete: please sign in again and try delete.");
         } else {
@@ -567,53 +759,67 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Save Game Data (also update Profiles.lastSaved)
   if (saveBtn) {
     saveBtn.addEventListener("click", async () => {
       const u = firebase.auth().currentUser;
       if (!u) return alert("Sign in first.");
       try {
+        rrDbg("SAVE clicked", { uid: u.uid, email: u.email, verified: u.emailVerified });
         await db.collection("userdata").doc(u.uid)
           .set(Object.fromEntries(Object.entries(localStorage)), { merge: true });
         alert("Data saved!");
-        await updateProfileLastSaved(u).catch(e => console.warn("updateProfileLastSaved failed", e));
-      } catch {
+        await updateProfileLastSaved(u).catch(e => rrWarn("updateProfileLastSaved failed", e));
+      } catch (err) {
+        rrErr("Save failed:", err);
         alert("Save failed, try again.");
       }
     });
   }
 
+  // Load Game Data (also update Profiles.lastLoaded)
   if (loadBtn) {
     loadBtn.addEventListener("click", async () => {
       const u = firebase.auth().currentUser;
       if (!u) return alert("Sign in first.");
       try {
+        rrDbg("LOAD clicked", { uid: u.uid, email: u.email, verified: u.emailVerified });
+
         const snap = await db.collection("userdata").doc(u.uid).get();
-        if (!snap.exists) throw new Error();
+        if (!snap.exists) throw new Error("No userdata document");
+
         localStorage.clear();
         Object.entries(snap.data()).forEach(([k, v]) => localStorage.setItem(k, v));
-        await updateProfileLastLoaded(u).catch(e => console.warn("updateProfileLastLoaded failed", e));
+
+        await updateProfileLastLoaded(u).catch(e => rrWarn("updateProfileLastLoaded failed", e));
+
         alert("Data loaded!");
         location.reload();
-      } catch {
+      } catch (err) {
+        rrErr("Load failed:", err);
         alert("Load failed, try again.");
       }
     });
   }
 
+  // Sign Out
   if (signOutBtn) {
     signOutBtn.addEventListener("click", () => {
+      rrDbg("SIGN OUT clicked");
       firebase.auth().signOut()
         .then(() => location.reload())
-        .catch(e => { console.error(e); alert("Sign-out failed."); });
+        .catch(e => { rrErr(e); alert("Sign-out failed."); });
     });
   }
 
+  // Clear LocalStorage
   if (clearLocalBtn) {
     clearLocalBtn.addEventListener("click", () => {
       if (confirm("Clear all localStorage?")) { localStorage.clear(); alert("Cleared."); }
     });
   }
 
+  // Clear Firestore data (cloud userdata)
   if (clearFirestoreBtn) {
     clearFirestoreBtn.addEventListener("click", async () => {
       const u = firebase.auth().currentUser;
@@ -622,11 +828,14 @@ document.addEventListener("DOMContentLoaded", () => {
       try {
         await db.collection("userdata").doc(u.uid).delete();
         alert("Cloud data deleted.");
-      } catch {
+      } catch (err) {
+        rrErr("Delete cloud data failed:", err);
         alert("Delete failed.");
       }
     });
   }
+
+  rrDbg("script loaded");
 
   // --------- Theme / disguise / r-touch / toolbar JS (id-based) ----------
 const faviconLink         = document.querySelector("link[rel='icon']");
