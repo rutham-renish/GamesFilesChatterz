@@ -78,10 +78,6 @@ document.addEventListener("DOMContentLoaded", () => {
     return verified ? e : `UNVERIFIED ${e}`;
   }
 
-  function forceDisplay(el, value) {
-    if (el) el.style.setProperty("display", value, "important");
-  }
-
   async function waitForAuthReady(user, timeoutMs = 6000) {
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
@@ -400,6 +396,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
   }
 
+  function forceDisplay(el, value) {
+    if (el) el.style.setProperty("display", value, "important");
+  }
+
   function showVerifyWindow(userObj, statusText) {
     rrVerificationPending = true;
     clearVerifyTimers();
@@ -413,6 +413,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     forceDisplay(wrapper, "none");
     forceDisplay(ev, "block");
+
     if (evEmail) evEmail.textContent = (userObj && userObj.email) || "";
     if (evStatus) evStatus.textContent = statusText || "Verification email sent. Check your inbox.";
 
