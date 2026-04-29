@@ -54,6 +54,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let rrLastAuthEmail = "";
   let verifyPoll = null;
   let resendTimer = null;
+  let rrVerificationPending = false;
 
   function rrCleanEmail(v) {
     return String(v || "").trim().toLowerCase();
@@ -77,7 +78,11 @@ document.addEventListener("DOMContentLoaded", () => {
     return verified ? e : `UNVERIFIED ${e}`;
   }
 
-  async function waitForAuthReady(user, timeoutMs = 5000) {
+  function forceDisplay(el, value) {
+    if (el) el.style.setProperty("display", value, "important");
+  }
+
+  async function waitForAuthReady(user, timeoutMs = 6000) {
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
       try {
@@ -85,7 +90,6 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (e) {
         rrWarn("getIdToken(true) retry:", e);
       }
-
       try {
         await user.reload();
       } catch (e) {
@@ -93,9 +97,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       const current = firebase.auth().currentUser;
-      if (current && current.uid === user.uid) {
-        return true;
-      }
+      if (current && current.uid === user.uid) return true;
 
       await new Promise(r => setTimeout(r, 200));
     }
@@ -103,7 +105,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function getEmailForProfile(user, fallbackEmail = "") {
-    const fromUser = rrCleanEmail(user && user.email) ||
+    const fromUser =
+      rrCleanEmail(user && user.email) ||
       rrCleanEmail(user && user.providerData && user.providerData.find(p => p && p.email && rrCleanEmail(p.email)) && user.providerData.find(p => p && p.email && rrCleanEmail(p.email)).email) ||
       "";
 
@@ -190,8 +193,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return false;
     }
 
-    const ready = await waitForAuthReady(user, 6000);
-    rrDbg("createSignupProfileDoc auth ready:", ready);
+    await waitForAuthReady(user, 6000);
 
     const email = getEmailForProfile(user, emailHint);
     if (!email) {
@@ -208,8 +210,6 @@ document.addEventListener("DOMContentLoaded", () => {
       uid: user.uid,
       accountCreated: now,
       lastSignedIn: now,
-      lastSaved: null,
-      lastLoaded: null,
       verified: false
     }, "signup");
   }
@@ -220,8 +220,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return false;
     }
 
-    const ready = await waitForAuthReady(user, 6000);
-    rrDbg("syncProfileDocForUser auth ready:", ready);
+    await waitForAuthReady(user, 6000);
 
     const email = getEmailForProfile(user, emailHint);
     if (!email) {
@@ -233,13 +232,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const docId = profileDocIdForEmail(email, verified);
     const now = firebase.firestore.Timestamp.now();
 
+    const existing = await getExistingProfileDataForEmail(email).catch(err => {
+      rrWarn("existing profile lookup failed", {
+        email,
+        code: err && err.code,
+        message: err && err.message
+      });
+      return null;
+    });
+
     const payload = {
-      name: user.displayName || "",
+      name: user.displayName || (existing && existing.name) || "",
       email,
       uid: user.uid,
       lastSignedIn: now,
       verified
     };
+
+    if (existing && existing.accountCreated) payload.accountCreated = existing.accountCreated;
 
     return writeProfileDoc(docId, payload, "sync");
   }
@@ -385,86 +395,15 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   window.RRProfiles = window.RRProfilesDebug;
 
-  async function handleSignedOut() {
-    if (userFullNameSpan) userFullNameSpan.textContent = "";
-    const signedOutView = document.getElementById("auth-container");
-    const signedInView = document.getElementById("user-controls");
-    if (signedOutView && signedInView) {
-      signedOutView.style.display = "block";
-      signedInView.style.display = "none";
-    }
+  function clearVerifyTimers() {
+    if (verifyPoll) { clearInterval(verifyPoll); verifyPoll = null; }
+    if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
   }
 
-  async function handleSignedIn(user) {
-    try {
-      if (userFullNameSpan) userFullNameSpan.textContent = user.displayName || "";
-
-      const signedOutView = document.getElementById("auth-container");
-      const signedInView = document.getElementById("user-controls");
-      const userEmailSpan = document.getElementById("user-email");
-      const userUidSpan = document.getElementById("user-uid");
-
-      if (signedOutView && signedInView) {
-        signedOutView.style.display = "none";
-        signedInView.style.display = "block";
-      }
-      if (userEmailSpan) userEmailSpan.textContent = user.email;
-      if (userUidSpan) userUidSpan.textContent = user.uid;
-
-      await syncProfileDocForUser(user, user.email);
-      rrDbg("handleSignedIn complete", { uid: user.uid, email: user.email, verified: user.emailVerified });
-    } catch (err) {
-      rrErr("handleSignedIn error:", err);
-      handleSignedOut();
-    }
-  }
-
-  async function unifiedAuthHandler(user) {
-    if (!user) {
-      handleSignedOut();
-      if (!publicPages.includes(currentPath)) {
-        const target = window.location.pathname + window.location.search + window.location.hash;
-        window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
-      }
-      return;
-    }
-
-    try {
-      await user.getIdToken(true);
-      await user.reload();
-    } catch (e) {
-      rrWarn("refresh auth failed:", e);
-    }
-
-    const justSignedUp = sessionStorage.getItem("rr_just_signed_up") === "1";
-
-    if (!user.emailVerified) {
-      rrDbg("Unverified User", { uid: user.uid, email: user.email });
-
-      if (justSignedUp) {
-        handleSignedOut();
-        return;
-      }
-
-      try { await firebase.auth().signOut(); } catch (e) { rrWarn("Auto sign-out failed:", e); }
-      handleSignedOut();
-      if (!publicPages.includes(currentPath)) {
-        const target = window.location.pathname + window.location.search + window.location.hash;
-        window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
-      }
-      return;
-    }
-
-    rrDbg("Verified User", { uid: user.uid, email: user.email });
-    await handleSignedIn(user);
-  }
-
-  firebase.auth().onAuthStateChanged(async (u) => {
-    try { await unifiedAuthHandler(u); } catch (e) { rrErr("unifiedAuthHandler error:", e); handleSignedOut(); }
-  });
-
-  async function setupVerifyUI(userObj) {
+  function showVerifyWindow(userObj, statusText) {
+    rrVerificationPending = true;
     clearVerifyTimers();
+
     const wrapper = document.querySelector(".wrapper");
     const ev = document.getElementById("email-verify");
     const evEmail = document.getElementById("ev-email");
@@ -472,10 +411,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const resendBtn = document.getElementById("ev-resend");
     const cancelBtn = document.getElementById("ev-cancel");
 
-    if (wrapper) wrapper.style.display = "none";
-    if (ev) ev.style.display = "block";
+    forceDisplay(wrapper, "none");
+    forceDisplay(ev, "block");
     if (evEmail) evEmail.textContent = (userObj && userObj.email) || "";
-    if (evStatus) evStatus.textContent = "Verification email sent. Check your inbox.";
+    if (evStatus) evStatus.textContent = statusText || "Verification email sent. Check your inbox.";
 
     let secs = 60;
     if (resendBtn) {
@@ -526,8 +465,9 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
           const cur = firebase.auth().currentUser || userObj;
           if (!cur) {
-            if (ev) ev.style.display = "none";
-            if (wrapper) wrapper.style.display = "block";
+            rrVerificationPending = false;
+            forceDisplay(ev, "none");
+            forceDisplay(wrapper, "block");
             clearVerifyTimers();
             return;
           }
@@ -547,8 +487,9 @@ document.addEventListener("DOMContentLoaded", () => {
           rrErr("Cancel-delete flow error:", err);
           try { await firebase.auth().signOut(); } catch (_) {}
         } finally {
-          if (ev) ev.style.display = "none";
-          if (wrapper) wrapper.style.display = "block";
+          rrVerificationPending = false;
+          forceDisplay(ev, "none");
+          forceDisplay(wrapper, "block");
           clearVerifyTimers();
           sessionStorage.removeItem("rr_just_signed_up");
         }
@@ -563,6 +504,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (cur.emailVerified) {
           clearVerifyTimers();
+          rrVerificationPending = false;
 
           try { await migrateProfileDocToVerifiedIfNeeded(cur); } catch (e) { rrWarn("migrate after verify failed", e); }
           try { await syncProfileDocForUser(cur); } catch (e) { rrWarn("sync after verify failed", e); }
@@ -585,6 +527,86 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }, 3000);
   }
+
+  async function handleSignedOut() {
+    if (rrVerificationPending) return;
+    if (userFullNameSpan) userFullNameSpan.textContent = "";
+    const signedOutView = document.getElementById("auth-container");
+    const signedInView = document.getElementById("user-controls");
+    if (signedOutView && signedInView) {
+      signedOutView.style.display = "block";
+      signedInView.style.display = "none";
+    }
+  }
+
+  async function handleSignedIn(user) {
+    try {
+      if (userFullNameSpan) userFullNameSpan.textContent = user.displayName || "";
+
+      const signedOutView = document.getElementById("auth-container");
+      const signedInView = document.getElementById("user-controls");
+      const userEmailSpan = document.getElementById("user-email");
+      const userUidSpan = document.getElementById("user-uid");
+
+      if (signedOutView && signedInView) {
+        signedOutView.style.display = "none";
+        signedInView.style.display = "block";
+      }
+      if (userEmailSpan) userEmailSpan.textContent = user.email;
+      if (userUidSpan) userUidSpan.textContent = user.uid;
+
+      await syncProfileDocForUser(user, user.email);
+      rrDbg("handleSignedIn complete", { uid: user.uid, email: user.email, verified: user.emailVerified });
+    } catch (err) {
+      rrErr("handleSignedIn error:", err);
+      handleSignedOut();
+    }
+  }
+
+  async function unifiedAuthHandler(user) {
+    if (!user) {
+      if (!rrVerificationPending) handleSignedOut();
+      if (!publicPages.includes(currentPath)) {
+        const target = window.location.pathname + window.location.search + window.location.hash;
+        window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
+      }
+      return;
+    }
+
+    try {
+      await user.getIdToken(true);
+      await user.reload();
+    } catch (e) {
+      rrWarn("refresh auth failed:", e);
+    }
+
+    const justSignedUp = sessionStorage.getItem("rr_just_signed_up") === "1";
+
+    if (!user.emailVerified) {
+      rrDbg("Unverified User", { uid: user.uid, email: user.email });
+
+      if (justSignedUp) {
+        rrVerificationPending = true;
+        return;
+      }
+
+      try { await firebase.auth().signOut(); } catch (e) { rrWarn("Auto sign-out failed:", e); }
+      if (!rrVerificationPending) handleSignedOut();
+      if (!publicPages.includes(currentPath)) {
+        const target = window.location.pathname + window.location.search + window.location.hash;
+        window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
+      }
+      return;
+    }
+
+    rrDbg("Verified User", { uid: user.uid, email: user.email });
+    rrVerificationPending = false;
+    await handleSignedIn(user);
+  }
+
+  firebase.auth().onAuthStateChanged(async (u) => {
+    try { await unifiedAuthHandler(u); } catch (e) { rrErr("unifiedAuthHandler error:", e); handleSignedOut(); }
+  });
 
   if (signUpBtn) {
     signUpBtn.addEventListener("click", async () => {
@@ -610,24 +632,24 @@ document.addEventListener("DOMContentLoaded", () => {
         const cred = await firebase.auth().createUserWithEmailAndPassword(email, pwd);
         const user = cred.user;
 
-        rrDbg("SIGN UP success", { uid: user.uid, email: user.email, verified: user.emailVerified });
-
         await waitForAuthReady(user, 6000);
+
+        rrDbg("SIGN UP success", { uid: user.uid, email: user.email, verified: user.emailVerified });
 
         try { await user.updateProfile({ displayName: fullName }); } catch (e) { rrWarn("updateProfile failed:", e); }
         try { await db.collection("userdata").doc(user.uid).set({ fullName: fullName }, { merge: true }); } catch (e) { rrWarn("saving userdata failed:", e); }
 
         const ok1 = await createSignupProfileDoc(user, fullName, email);
         const ok2 = await syncProfileDocForUser(user, email);
-
         rrDbg("SIGN UP profile results", { createSignupProfileDoc: ok1, syncProfileDocForUser: ok2 });
 
         try { await user.sendEmailVerification(); } catch (e) { rrWarn("sendEmailVerification:", e); }
 
+        rrVerificationPending = true;
         sessionStorage.setItem("rr_just_signed_up", "1");
         setTimeout(() => sessionStorage.removeItem("rr_just_signed_up"), 10000);
 
-        setupVerifyUI(user);
+        showVerifyWindow(user, "Verification email sent. Check your inbox.");
       } catch (err) {
         rrErr("signup error:", err);
         if (errorSignupMsg) {
@@ -665,6 +687,8 @@ document.addEventListener("DOMContentLoaded", () => {
           await migrateProfileDocToVerifiedIfNeeded(user).catch(e => rrWarn("migrateProfileDocToVerifiedIfNeeded signIn", e));
           await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser signIn", e));
 
+          rrVerificationPending = false;
+
           const params = new URLSearchParams(window.location.search);
           const redirect = params.get("redirect");
           if (redirect) {
@@ -679,10 +703,11 @@ document.addEventListener("DOMContentLoaded", () => {
           try { await user.sendEmailVerification(); } catch (e) { rrWarn("sendEmailVerification:", e); }
           await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser unverified signIn", e));
 
+          rrVerificationPending = true;
           sessionStorage.setItem("rr_just_signed_up", "1");
           setTimeout(() => sessionStorage.removeItem("rr_just_signed_up"), 10000);
 
-          setupVerifyUI(user);
+          showVerifyWindow(user, "Verification email sent. Check your inbox.");
         }
       } catch (err) {
         rrErr("signin error", err);
@@ -816,6 +841,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (signOutBtn) {
     signOutBtn.addEventListener("click", () => {
       rrDbg("SIGN OUT clicked");
+      rrVerificationPending = false;
       firebase.auth().signOut()
         .then(() => location.reload())
         .catch(e => { rrErr(e); alert("Sign-out failed."); });
@@ -847,6 +873,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   rrDbg("script loaded");
+
   // --------- Theme / disguise / r-touch / toolbar JS (id-based) ----------
 const faviconLink         = document.querySelector("link[rel='icon']");
 const shortcutFaviconLink = document.querySelector("link[rel='shortcut icon']");
