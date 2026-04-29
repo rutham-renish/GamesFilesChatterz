@@ -34,7 +34,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const emailSignupInput = document.querySelector(".email-signup");
   const passwordSignupInput = document.querySelector(".password-signup");
   const nameSignupInput = document.querySelector(".name-signup");
-  const birthdateSignupInput = document.querySelector(".birthdate-signup");
   const termsCheckbox = document.getElementById("terms-checkbox");
 
   const signInBtn = document.querySelector(".sign-in-btn");
@@ -77,25 +76,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const e = rrCleanEmail(email);
     if (!e) return null;
     return verified ? e : `UNVERIFIED ${e}`;
-  }
-
-  function forceDisplay(el, value) {
-    if (el) el.style.setProperty("display", value, "important");
-  }
-
-  function calculateAgeFromBirthdate(value) {
-    if (!value) return null;
-    const dob = new Date(value + "T00:00:00");
-    if (Number.isNaN(dob.getTime())) return null;
-
-    const today = new Date();
-    let age = today.getFullYear() - dob.getFullYear();
-    const monthDiff = today.getMonth() - dob.getMonth();
-
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
-      age--;
-    }
-    return age;
   }
 
   async function waitForAuthReady(user, timeoutMs = 6000) {
@@ -203,7 +183,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return null;
   }
 
-  async function createSignupProfileDoc(user, fullName, emailHint = "", birthdate = "") {
+  async function createSignupProfileDoc(user, fullName, emailHint = "") {
     if (!user) {
       rrWarn("createSignupProfileDoc: missing user");
       return false;
@@ -224,7 +204,6 @@ document.addEventListener("DOMContentLoaded", () => {
       name: fullName || (user && user.displayName) || "",
       email,
       uid: user.uid,
-      birthdate: birthdate ? firebase.firestore.Timestamp.fromDate(new Date(birthdate + "T00:00:00")) : null,
       accountCreated: now,
       lastSignedIn: now,
       verified: false
@@ -267,7 +246,6 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     if (existing && existing.accountCreated) payload.accountCreated = existing.accountCreated;
-    if (existing && existing.birthdate) payload.birthdate = existing.birthdate;
 
     return writeProfileDoc(docId, payload, "sync");
   }
@@ -366,8 +344,7 @@ document.addEventListener("DOMContentLoaded", () => {
       rrDbg("inputs", {
         signinEmail: emailSigninInput && emailSigninInput.value,
         signupEmail: emailSignupInput && emailSignupInput.value,
-        rrLastAuthEmail,
-        birthdate: birthdateSignupInput && birthdateSignupInput.value
+        rrLastAuthEmail
       });
     },
     async testSync() {
@@ -384,7 +361,7 @@ document.addEventListener("DOMContentLoaded", () => {
       rrDbg("testCreateSignupDoc start");
       if (!u) return rrWarn("testCreateSignupDoc: no current user");
       const email = getEmailForProfile(u);
-      await createSignupProfileDoc(u, u.displayName || "", email, birthdateSignupInput && birthdateSignupInput.value);
+      await createSignupProfileDoc(u, u.displayName || "", email);
       rrDbg("testCreateSignupDoc done");
     },
     async testSaveStamp() {
@@ -417,6 +394,10 @@ document.addEventListener("DOMContentLoaded", () => {
   function clearVerifyTimers() {
     if (verifyPoll) { clearInterval(verifyPoll); verifyPoll = null; }
     if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+  }
+
+  function forceDisplay(el, value) {
+    if (el) el.style.setProperty("display", value, "important");
   }
 
   function showVerifyWindow(userObj, statusText) {
@@ -628,75 +609,66 @@ document.addEventListener("DOMContentLoaded", () => {
     try { await unifiedAuthHandler(u); } catch (e) { rrErr("unifiedAuthHandler error:", e); handleSignedOut(); }
   });
 
-  if (signUpBtn) {
-    signUpBtn.addEventListener("click", async () => {
-      const fullName = (nameSignupInput && nameSignupInput.value || "").trim();
-      const email = (emailSignupInput && emailSignupInput.value || "").trim();
-      const pwd = (passwordSignupInput && passwordSignupInput.value || "");
-      const birthdate = (birthdateSignupInput && birthdateSignupInput.value || "");
-      if (errorSignupMsg) errorSignupMsg.textContent = "";
+  // ---------- SIGN UP ----------
+if (signUpBtn) {
+  signUpBtn.addEventListener("click", async () => {
+    const fullName = (nameSignupInput && nameSignupInput.value || "").trim();
+    const email = (emailSignupInput && emailSignupInput.value || "").trim();
+    const pwd = (passwordSignupInput && passwordSignupInput.value || "");
+    if (errorSignupMsg) errorSignupMsg.textContent = "";
 
-      if (!termsCheckbox || !termsCheckbox.checked) {
-        if (errorSignupMsg) errorSignupMsg.textContent = "You must accept the Terms & Conditions to sign up.";
-        return;
-      }
+    if (!termsCheckbox || !termsCheckbox.checked) {
+      if (errorSignupMsg) errorSignupMsg.textContent = "You must accept the Terms & Conditions to sign up.";
+      return;
+    }
 
-      if (!fullName || !email || !pwd || !birthdate) {
-        if (errorSignupMsg) errorSignupMsg.textContent = "Enter name, email, password and birthdate.";
-        return;
-      }
+    if (!fullName || !email || !pwd) {
+      if (errorSignupMsg) errorSignupMsg.textContent = "Enter name, email and password.";
+      return;
+    }
 
-      const age = calculateAgeFromBirthdate(birthdate);
-      if (age === null) {
-        if (errorSignupMsg) errorSignupMsg.textContent = "Please enter a valid birthdate.";
-        return;
-      }
+    try {
+      rrLastAuthEmail = email;
+      rrDbg("SIGN UP clicked", { email, fullName });
 
-      if (age < 7) {
-        if (errorSignupMsg) errorSignupMsg.textContent = "You must be 7+ to join The RR Web.";
-        return;
-      }
+      const cred = await firebase.auth().createUserWithEmailAndPassword(email, pwd);
+      const user = cred.user;
 
-      try {
-        rrLastAuthEmail = email;
-        rrDbg("SIGN UP clicked", { email, fullName, birthdate, age });
+      rrVerificationPending = true;
+      sessionStorage.setItem("rr_just_signed_up", "1");
 
-        const cred = await firebase.auth().createUserWithEmailAndPassword(email, pwd);
-        const user = cred.user;
+      await waitForAuthReady(user, 6000);
 
-        await waitForAuthReady(user, 6000);
+      rrDbg("SIGN UP success", { uid: user.uid, email: user.email, verified: user.emailVerified });
 
-        rrDbg("SIGN UP success", { uid: user.uid, email: user.email, verified: user.emailVerified });
+      try { await user.updateProfile({ displayName: fullName }); } catch (e) { rrWarn("updateProfile failed:", e); }
+      try { await db.collection("userdata").doc(user.uid).set({ fullName: fullName }, { merge: true }); } catch (e) { rrWarn("saving userdata failed:", e); }
 
-        try { await user.updateProfile({ displayName: fullName }); } catch (e) { rrWarn("updateProfile failed:", e); }
-        try { await db.collection("userdata").doc(user.uid).set({ fullName: fullName }, { merge: true }); } catch (e) { rrWarn("saving userdata failed:", e); }
+      const ok1 = await createSignupProfileDoc(user, fullName, email);
+      const ok2 = await syncProfileDocForUser(user, email);
+      rrDbg("SIGN UP profile results", { createSignupProfileDoc: ok1, syncProfileDocForUser: ok2 });
 
-        const ok1 = await createSignupProfileDoc(user, fullName, email, birthdate);
-        const ok2 = await syncProfileDocForUser(user, email);
-        rrDbg("SIGN UP profile results", { createSignupProfileDoc: ok1, syncProfileDocForUser: ok2 });
+      try { await user.sendEmailVerification(); } catch (e) { rrWarn("sendEmailVerification:", e); }
 
-        try { await user.sendEmailVerification(); } catch (e) { rrWarn("sendEmailVerification:", e); }
+      showVerifyWindow(user, "Verification email sent. Check your inbox.");
 
-        rrVerificationPending = true;
-        sessionStorage.setItem("rr_just_signed_up", "1");
-        setTimeout(() => sessionStorage.removeItem("rr_just_signed_up"), 10000);
+      setTimeout(() => sessionStorage.removeItem("rr_just_signed_up"), 10000);
+    } catch (err) {
+      rrErr("signup error:", err);
+      rrVerificationPending = false;
 
-        showVerifyWindow(user, "Verification email sent. Check your inbox.");
-      } catch (err) {
-        rrErr("signup error:", err);
-        rrVerificationPending = false;
-        if (errorSignupMsg) {
-          if (err.code === "auth/email-already-in-use") {
-            errorSignupMsg.textContent = "Email already used, try to Sign IN";
-          } else if (err.message && err.message.toLowerCase().includes("network error")) {
-            errorSignupMsg.textContent = "There is a network issue, try again later.";
-          } else {
-            errorSignupMsg.textContent = err.message || "Signup failed.";
-          }
+      if (errorSignupMsg) {
+        if (err.code === "auth/email-already-in-use") {
+          errorSignupMsg.textContent = "Email already used, try to Sign IN";
+        } else if (err.message && err.message.toLowerCase().includes("network error")) {
+          errorSignupMsg.textContent = "There is a network issue, try again later.";
+        } else {
+          errorSignupMsg.textContent = err.message || "Signup failed.";
         }
       }
-    });
-  }
+    }
+  });
+}
 
   if (signInBtn) {
     signInBtn.addEventListener("click", async () => {
