@@ -9,15 +9,15 @@ body {
   justify-content: center;
   gap: 20px;
   flex-wrap: wrap;  
-  background: var(#2a2a2a);
-  color: var(#dedede);
+  background: #2a2a2a;
+  color: #dedede;
   max-width: 1100px;
   margin: 22px auto;
   border-radius: 8px;
   padding: 14px;
   box-sizing: border-box;
-  border: var(2px solid #5cc93b);
-  box-shadow: var(4px 4px #5cc93b);
+  border: 2px solid #5cc93b;
+  box-shadow: 4px 4px #5cc93b;
 }
 
 .game-thumbnail {
