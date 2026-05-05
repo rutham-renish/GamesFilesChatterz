@@ -2,6 +2,20 @@
 (() => {
   "use strict";
 
+  const DEBUG = true;
+
+  function log(...args) {
+    if (DEBUG) console.log("[games.js]", ...args);
+  }
+
+  function warn(...args) {
+    console.warn("[games.js]", ...args);
+  }
+
+  function err(...args) {
+    console.error("[games.js]", ...args);
+  }
+
   const GAME_CATALOG = {
     "/games/2048/": {
       name: "2048",
@@ -12,7 +26,7 @@
 
   const SITE_KEYWORDS = ["R", "RR", "Games", "Fun", "Web"];
 
-  // Shared RR head tags
+  // Your reusable RR head tags
   const RR_HEAD_TAGS = [
     '<link id="favicon" rel="icon" type="image/x-icon" href="/logos/RRlogo12.png">',
     '<link rel="shortcut icon" href="/logos/RRlogo12.png" type="image/x-icon">',
@@ -24,7 +38,7 @@
     '<link rel="apple-touch-startup-image" href="/logos/RRlogo12.png">'
   ];
 
-  // Shared RR script tags
+  // Your reusable RR script tags
   const RR_SCRIPT_TAGS = [
     '<script defer src="https://cloud.umami.is/script.js" data-website-id="f493113c-eb84-4958-809a-c84a5c898bf5"></script>',
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>',
@@ -43,137 +57,205 @@
 
   function getGameDataForCurrentPage() {
     const currentPath = normalizePath(window.location.pathname);
+    log("Current path:", currentPath);
     return GAME_CATALOG[currentPath] || null;
   }
 
-  function ensureMetaDescription() {
-    let meta = document.querySelector('meta[name="description"]');
+  function ensureMeta(name) {
+    let meta = document.querySelector(`meta[name="${name}"]`);
     if (!meta) {
       meta = document.createElement("meta");
-      meta.name = "description";
+      meta.name = name;
       document.head.appendChild(meta);
+      log(`Created meta[name="${name}"]`);
     }
     return meta;
   }
 
-  function ensureMetaKeywords() {
-    let meta = document.querySelector('meta[name="keywords"]');
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.name = "keywords";
-      document.head.appendChild(meta);
+  function setOrCreateTag(tagName, attrs, parent = document.head) {
+    const el = document.createElement(tagName);
+    for (const [key, value] of Object.entries(attrs)) {
+      el.setAttribute(key, value);
     }
-    return meta;
+    parent.appendChild(el);
+    return el;
   }
 
   function injectHeadTags() {
-    const head = document.head;
-    if (!head) return;
+    log("Injecting shared head tags...");
 
-    RR_HEAD_TAGS.forEach(html => {
-      const temp = document.createElement("div");
-      temp.innerHTML = html.trim();
-      const el = temp.firstElementChild;
-      if (!el) return;
+    const existingFavicon = document.getElementById("favicon");
+    if (!existingFavicon) {
+      setOrCreateTag("link", { id: "favicon", rel: "icon", type: "image/x-icon", href: "/logos/RRlogo12.png" });
+      log("Added favicon");
+    } else {
+      log("Favicon already exists");
+    }
 
-      const existing =
-        el.id ? document.getElementById(el.id) :
-        document.querySelector(`${el.tagName.toLowerCase()}[href="${el.getAttribute("href") || ""}"]`);
+    const existingShortcut = document.querySelector('link[rel="shortcut icon"]');
+    if (!existingShortcut) {
+      setOrCreateTag("link", { rel: "shortcut icon", href: "/logos/RRlogo12.png", type: "image/x-icon" });
+      log("Added shortcut icon");
+    } else {
+      log("Shortcut icon already exists");
+    }
 
-      if (!existing) {
-        head.appendChild(el);
-      }
+    if (!document.querySelector('meta[name="author"]')) {
+      setOrCreateTag("meta", { name: "author", content: "Rutham Renish" });
+      log("Added author meta");
+    } else {
+      log("Author meta already exists");
+    }
+
+    if (!document.querySelector('meta[name="apple-mobile-web-app-capable"]')) {
+      setOrCreateTag("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
+      log("Added apple-mobile-web-app-capable");
+    } else {
+      log("apple-mobile-web-app-capable already exists");
+    }
+
+    if (!document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')) {
+      setOrCreateTag("meta", { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" });
+      log("Added status bar style");
+    } else {
+      log("Status bar style already exists");
+    }
+
+    if (!document.querySelector('meta[name="theme-color"]')) {
+      setOrCreateTag("meta", { name: "theme-color", content: "#2a2a2a" });
+      log("Added theme-color");
+    } else {
+      log("theme-color already exists");
+    }
+
+    if (!document.querySelector('link[rel="apple-touch-icon"]')) {
+      setOrCreateTag("link", { rel: "apple-touch-icon", href: "/logos/RRlogo11.jpg" });
+      log("Added apple-touch-icon");
+    } else {
+      log("apple-touch-icon already exists");
+    }
+
+    if (!document.querySelector('link[rel="apple-touch-startup-image"]')) {
+      setOrCreateTag("link", { rel: "apple-touch-startup-image", href: "/logos/RRlogo12.png" });
+      log("Added apple-touch-startup-image");
+    } else {
+      log("apple-touch-startup-image already exists");
+    }
+
+    log("Head tag injection complete");
+  }
+
+  function injectScriptTagFromHTML(html, index) {
+    const temp = document.createElement("div");
+    temp.innerHTML = html.trim();
+    const original = temp.firstElementChild;
+
+    if (!original || original.tagName.toLowerCase() !== "script") {
+      warn(`Tag #${index} is not a script tag`, html);
+      return Promise.resolve();
+    }
+
+    const src = original.getAttribute("src");
+    const type = original.getAttribute("type") || "";
+    const defer = original.hasAttribute("defer");
+    const asyncAttr = original.hasAttribute("async");
+
+    const exists = src
+      ? Array.from(document.scripts).some(s => {
+          try {
+            return new URL(s.src).href === new URL(src, document.baseURI).href;
+          } catch {
+            return false;
+          }
+        })
+      : false;
+
+    if (exists) {
+      log(`Script already exists, skipping #${index}:`, src);
+      return Promise.resolve();
+    }
+
+    const script = document.createElement("script");
+
+    for (const attr of original.attributes) {
+      script.setAttribute(attr.name, attr.value);
+    }
+
+    script.defer = defer;
+    script.async = asyncAttr;
+
+    return new Promise(resolve => {
+      script.addEventListener("load", () => {
+        log(`Loaded script #${index}:`, src || "[inline script]");
+        resolve();
+      });
+
+      script.addEventListener("error", (e) => {
+        err(`Failed script #${index}:`, src || "[inline script]", e);
+        resolve();
+      });
+
+      document.body.appendChild(script);
+      log(`Appended script #${index}:`, src || "[inline script]");
     });
   }
 
-  function injectScriptTagsSequentially() {
-    const scripts = RR_SCRIPT_TAGS.slice();
+  async function injectScriptTags() {
+    log("Injecting shared script tags...");
+    log("Before injection, scripts on page:", document.scripts.length);
 
-    const loadNext = () => {
-      if (scripts.length === 0) return;
+    for (let i = 0; i < RR_SCRIPT_TAGS.length; i++) {
+      await injectScriptTagFromHTML(RR_SCRIPT_TAGS[i], i + 1);
+    }
 
-      const html = scripts.shift();
-      const temp = document.createElement("div");
-      temp.innerHTML = html.trim();
-      const original = temp.firstElementChild;
-      if (!original) {
-        loadNext();
-        return;
-      }
-
-      const src = original.getAttribute("src");
-      if (!src) {
-        document.body.appendChild(original);
-        loadNext();
-        return;
-      }
-
-      const exists = Array.from(document.scripts).some(s => s.src === new URL(src, document.baseURI).href);
-      if (exists) {
-        loadNext();
-        return;
-      }
-
-      const script = document.createElement("script");
-      for (const attr of original.attributes) {
-        script.setAttribute(attr.name, attr.value);
-      }
-
-      script.async = false;
-
-      if (script.src) {
-        script.addEventListener("load", loadNext);
-        script.addEventListener("error", () => {
-          console.warn("[games.js] failed to load script:", script.src);
-          loadNext();
-        });
-      } else {
-        loadNext();
-      }
-
-      document.body.appendChild(script);
-
-      if (!script.src) {
-        loadNext();
-      }
-    };
-
-    loadNext();
+    log("After injection, scripts on page:", document.scripts.length);
+    log("Script tag injection complete");
   }
 
   function updateHeadForGame(game) {
     if (!game) return;
 
+    log("Updating page-specific head fields for:", game.name);
+
     document.title = game.name;
 
-    const descriptionMeta = ensureMetaDescription();
+    const descriptionMeta = ensureMeta("description");
     descriptionMeta.content = game.description;
 
-    const keywordsMeta = ensureMetaKeywords();
+    const keywordsMeta = ensureMeta("keywords");
     const gameKeywords = [
       ...SITE_KEYWORDS,
       game.name,
       ...(Array.isArray(game.tags) ? game.tags : [])
     ];
     keywordsMeta.content = [...new Set(gameKeywords)].join(", ");
+
+    log("Title set to:", document.title);
+    log("Description set to:", descriptionMeta.content);
+    log("Keywords set to:", keywordsMeta.content);
   }
 
-  function init() {
+  async function init() {
+    log("Init started");
+    log("document.readyState =", document.readyState);
+
     const game = getGameDataForCurrentPage();
-    if (!game) return;
+    if (!game) {
+      warn("No game data found for this path. Nothing injected.");
+      return;
+    }
 
     injectHeadTags();
     updateHeadForGame(game);
-    injectScriptTagsSequentially();
+    await injectScriptTags();
 
-    console.log("[games.js] injected shared head tags");
-    console.log("[games.js] injected shared script tags");
-    console.log("[games.js] updated page:", game.name);
+    log("Init finished successfully");
   }
 
   if (document.readyState === "loading") {
+    log("Waiting for DOMContentLoaded...");
     document.addEventListener("DOMContentLoaded", init);
   } else {
-    init();
+    init().catch(e => err("Init failed:", e));
   }
 })();
