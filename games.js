@@ -19,25 +19,24 @@
   const GAME_CATALOG = {
     "/games/2048/": {
       name: "2048",
-      description: "The classic 2048 number merging game on The RR Web.",
-      tags: ["Puzzle", "Merge", "latest"],
-      rTouch: "d-pad",
+      description: "the classic 2048 number merging game on the rr web.",
+      tags: ["puzzle", "merge", "latest"],
+      rTouchMode: null,
       interface: "touch-keyboard"
     }
 
     // Example for future games:
     // "/games/hover-racer-drive/": {
     //   name: "Hover Racer Drive",
-    //   description: "A fast racing game with keyboard controls.",
-    //   tags: ["Racing", "Driving", "Fast", "boys", "latest"],
-    //   rTouch: "left-right",
+    //   description: "a fast keyboard racing game.",
+    //   tags: ["racing", "driving", "fast", "boys", "latest"],
+    //   rTouchMode: "left-right",
     //   interface: "keyboard"
     // }
   };
 
-  const SITE_KEYWORDS = ["R", "RR", "Games", "Fun", "Web"];
+  const SITE_KEYWORDS = ["r", "rr", "games", "fun", "web"];
 
-  // Shared RR head tags
   const RR_HEAD_TAGS = [
     '<link id="favicon" rel="icon" type="image/x-icon" href="/logos/RRlogo12.png">',
     '<link rel="shortcut icon" href="/logos/RRlogo12.png" type="image/x-icon">',
@@ -49,13 +48,13 @@
     '<link rel="apple-touch-startup-image" href="/logos/RRlogo12.png">'
   ];
 
-  // Shared RR script tags
   const RR_SCRIPT_TAGS = [
     '<script defer src="https://cloud.umami.is/script.js" data-website-id="f493113c-eb84-4958-809a-c84a5c898bf5"></script>',
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>',
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>',
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>',
-    '<script type="text/javascript" src="/script.js"></script>'
+    '<script type="text/javascript" src="/script.js"></script>',
+    '<script src="/rtouch.js"></script>'
   ];
 
   function normalizePath(pathname) {
@@ -217,8 +216,8 @@
       await injectScriptTagFromHTML(RR_SCRIPT_TAGS[i], i + 1);
     }
 
-    if (game && game.rTouch) {
-      const rTouchSrc = `/rtouch/${game.rTouch}.js`;
+    if (game && game.rTouchMode) {
+      const rTouchSrc = `/rtouch/${game.rTouchMode}.js`;
       const exists = Array.from(document.scripts).some(s => {
         try {
           return new URL(s.src).href === new URL(rTouchSrc, document.baseURI).href;
@@ -228,26 +227,26 @@
       });
 
       if (!exists) {
-        log("Injecting R-Touch script:", rTouchSrc);
+        log("Injecting per-game R-Touch script:", rTouchSrc);
 
         await new Promise(resolve => {
           const s = document.createElement("script");
           s.src = rTouchSrc;
           s.addEventListener("load", () => {
-            log("Loaded R-Touch script:", rTouchSrc);
+            log("Loaded per-game R-Touch script:", rTouchSrc);
             resolve();
           });
           s.addEventListener("error", (e) => {
-            err("Failed R-Touch script:", rTouchSrc, e);
+            err("Failed per-game R-Touch script:", rTouchSrc, e);
             resolve();
           });
           document.body.appendChild(s);
         });
       } else {
-        log("R-Touch script already exists, skipping:", rTouchSrc);
+        log("Per-game R-Touch script already exists, skipping:", rTouchSrc);
       }
     } else {
-      log("No R-Touch script needed for this game");
+      log("No per-game R-Touch script needed");
     }
 
     log("After injection, scripts on page:", document.scripts.length);
@@ -267,8 +266,8 @@
     const keywordsMeta = ensureMeta("keywords");
     const gameKeywords = [
       ...SITE_KEYWORDS,
-      game.name,
-      ...(Array.isArray(game.tags) ? game.tags : [])
+      game.name.toLowerCase(),
+      ...(Array.isArray(game.tags) ? game.tags.map(t => String(t).toLowerCase()) : [])
     ];
     keywordsMeta.content = [...new Set(gameKeywords)].join(", ");
 
