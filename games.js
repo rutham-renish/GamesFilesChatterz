@@ -17,28 +17,27 @@
   }
 
   const GAME_CATALOG = {
-  "/games/2048/": {
-    name: "Two Zero Four Eight",
-    description: "The classic 2048 number merging game on The RR Web.",
-    tags: ["Puzzle", "Merge"]
-  },
+    "/games/2048/": {
+      name: "2048",
+      description: "The classic 2048 number merging game on The RR Web.",
+      tags: ["Puzzle", "Merge", "latest"],
+      rTouch: null,
+      interface: "touch-keyboard"
+    }
 
-  "/games/basket-random/": {
-    name: "Basket Random",
-    description: "Basket Random is a 2-player, 2D physics-based basketball game featuring comical, ragdoll-style stickmen.",
-    tags: ["Sports", "Basketball", "2-Player"]
-  },
-
-  "/games/basketball-stars/": {
-    name: "Basketball Stars",
-    description: "Basketball Stars by Madpuffers is a fast-paced, 2-player browser and mobile basketball game featuring stylized, big-headed legends like LeBron James and Stephen Curry.",
-    tags: ["Sports", "Basketball", "2-Player"]
-  }
-};
+    // Example for future games:
+    // "/games/hover-racer-drive/": {
+    //   name: "Hover Racer Drive",
+    //   description: "A fast racing game with keyboard controls.",
+    //   tags: ["Racing", "Driving", "Fast", "boys", "latest"],
+    //   rTouch: "left-right",
+    //   interface: "keyboard"
+    // }
+  };
 
   const SITE_KEYWORDS = ["R", "RR", "Games", "Fun", "Web"];
 
-  // Your reusable RR head tags
+  // Shared RR head tags
   const RR_HEAD_TAGS = [
     '<link id="favicon" rel="icon" type="image/x-icon" href="/logos/RRlogo12.png">',
     '<link rel="shortcut icon" href="/logos/RRlogo12.png" type="image/x-icon">',
@@ -50,14 +49,13 @@
     '<link rel="apple-touch-startup-image" href="/logos/RRlogo12.png">'
   ];
 
-  // Your reusable RR script tags
+  // Shared RR script tags
   const RR_SCRIPT_TAGS = [
     '<script defer src="https://cloud.umami.is/script.js" data-website-id="f493113c-eb84-4958-809a-c84a5c898bf5"></script>',
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>',
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>',
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>',
-    '<script type="text/javascript" src="/script.js"></script>',
-    '<script src="/rtouch.js"></script>'
+    '<script type="text/javascript" src="/script.js"></script>'
   ];
 
   function normalizePath(pathname) {
@@ -96,17 +94,24 @@
   function injectHeadTags() {
     log("Injecting shared head tags...");
 
-    const existingFavicon = document.getElementById("favicon");
-    if (!existingFavicon) {
-      setOrCreateTag("link", { id: "favicon", rel: "icon", type: "image/x-icon", href: "/logos/RRlogo12.png" });
+    if (!document.getElementById("favicon")) {
+      setOrCreateTag("link", {
+        id: "favicon",
+        rel: "icon",
+        type: "image/x-icon",
+        href: "/logos/RRlogo12.png"
+      });
       log("Added favicon");
     } else {
       log("Favicon already exists");
     }
 
-    const existingShortcut = document.querySelector('link[rel="shortcut icon"]');
-    if (!existingShortcut) {
-      setOrCreateTag("link", { rel: "shortcut icon", href: "/logos/RRlogo12.png", type: "image/x-icon" });
+    if (!document.querySelector('link[rel="shortcut icon"]')) {
+      setOrCreateTag("link", {
+        rel: "shortcut icon",
+        href: "/logos/RRlogo12.png",
+        type: "image/x-icon"
+      });
       log("Added shortcut icon");
     } else {
       log("Shortcut icon already exists");
@@ -168,10 +173,6 @@
     }
 
     const src = original.getAttribute("src");
-    const type = original.getAttribute("type") || "";
-    const defer = original.hasAttribute("defer");
-    const asyncAttr = original.hasAttribute("async");
-
     const exists = src
       ? Array.from(document.scripts).some(s => {
           try {
@@ -188,13 +189,9 @@
     }
 
     const script = document.createElement("script");
-
     for (const attr of original.attributes) {
       script.setAttribute(attr.name, attr.value);
     }
-
-    script.defer = defer;
-    script.async = asyncAttr;
 
     return new Promise(resolve => {
       script.addEventListener("load", () => {
@@ -212,12 +209,45 @@
     });
   }
 
-  async function injectScriptTags() {
+  async function injectScriptTags(game) {
     log("Injecting shared script tags...");
     log("Before injection, scripts on page:", document.scripts.length);
 
     for (let i = 0; i < RR_SCRIPT_TAGS.length; i++) {
       await injectScriptTagFromHTML(RR_SCRIPT_TAGS[i], i + 1);
+    }
+
+    if (game && game.rTouch) {
+      const rTouchSrc = `/rtouch/${game.rTouch}.js`;
+      const exists = Array.from(document.scripts).some(s => {
+        try {
+          return new URL(s.src).href === new URL(rTouchSrc, document.baseURI).href;
+        } catch {
+          return false;
+        }
+      });
+
+      if (!exists) {
+        log("Injecting R-Touch script:", rTouchSrc);
+
+        await new Promise(resolve => {
+          const s = document.createElement("script");
+          s.src = rTouchSrc;
+          s.addEventListener("load", () => {
+            log("Loaded R-Touch script:", rTouchSrc);
+            resolve();
+          });
+          s.addEventListener("error", (e) => {
+            err("Failed R-Touch script:", rTouchSrc, e);
+            resolve();
+          });
+          document.body.appendChild(s);
+        });
+      } else {
+        log("R-Touch script already exists, skipping:", rTouchSrc);
+      }
+    } else {
+      log("No R-Touch script needed for this game");
     }
 
     log("After injection, scripts on page:", document.scripts.length);
@@ -259,7 +289,7 @@
 
     injectHeadTags();
     updateHeadForGame(game);
-    await injectScriptTags();
+    await injectScriptTags(game);
 
     log("Init finished successfully");
   }
