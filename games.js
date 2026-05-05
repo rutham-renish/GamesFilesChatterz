@@ -17,12 +17,24 @@
   }
 
   const GAME_CATALOG = {
-    "/games/2048/": {
-      name: "2048",
-      description: "The classic 2048 number merging game on The RR Web.",
-      tags: ["Puzzle", "Merge"]
-    }
-  };
+  "/games/2048/": {
+    name: "Two Zero Four Eight",
+    description: "The classic 2048 number merging game on The RR Web.",
+    tags: ["Puzzle", "Merge"]
+  },
+
+  "/games/basket-random/": {
+    name: "Basket Random",
+    description: "Basket Random is a 2-player, 2D physics-based basketball game featuring comical, ragdoll-style stickmen.",
+    tags: ["Sports", "Basketball", "2-Player"]
+  },
+
+  "/games/basketball-stars/": {
+    name: "Basketball Stars",
+    description: "Basketball Stars by Madpuffers is a fast-paced, 2-player browser and mobile basketball game featuring stylized, big-headed legends like LeBron James and Stephen Curry.",
+    tags: ["Sports", "Basketball", "2-Player"]
+  }
+};
 
   const SITE_KEYWORDS = ["R", "RR", "Games", "Fun", "Web"];
 
