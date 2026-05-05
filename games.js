@@ -376,7 +376,28 @@
   }
 };
 
-  const SITE_KEYWORDS = ["r", "rr", "games", "fun", "web"];
+function redirectIfNotSignedIn() {
+  const currentPath = normalizePath(window.location.pathname);
+  if (!currentPath.startsWith("/games/")) return;
+
+  if (!window.firebase || !firebase.auth) {
+    log("Firebase auth not ready yet");
+    return;
+  }
+
+  firebase.auth().onAuthStateChanged(user => {
+    if (!user) {
+      const target = window.location.pathname + window.location.search + window.location.hash;
+      const loginUrl = "/settings/login.html?redirect=" + encodeURIComponent(target);
+      warn("User not signed in, redirecting to login:", loginUrl);
+      window.location.replace(loginUrl);
+    } else {
+      log("Signed in user allowed:", user.email || user.uid);
+    }
+  });
+}
+  
+  const SITE_KEYWORDS = ["R", "RR", "Games", "Fun", "Web"];
 
   const RR_HEAD_TAGS = [
     '<link id="favicon" rel="icon" type="image/x-icon" href="/logos/RRlogo12.png">',
