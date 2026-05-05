@@ -23,19 +23,358 @@
     tags: ["puzzle", "merge"],
     rTouchMode: "d-pad",
     interface: "touch-keyboard"
+  },
+  "/games/basket-random/": {
+    name: "Basket Random",
+    description: "A fun and chaotic physics-based basketball game for one or two players.",
+    tags: ["sports", "basketball", "2-player"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/basketball-stars/": {
+    name: "Basketball Stars",
+    description: "Show off your basketball skills in this fast-paced sports game.",
+    tags: ["sports", "basketball", "multiplayer"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/bitlife/": {
+    name: "BitLife",
+    description: "A comprehensive life simulator where every choice determines your future.",
+    tags: ["simulation", "life", "strategy"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/blackjack/": {
+    name: "Blackjack",
+    description: "The classic card game of 21 against the dealer.",
+    tags: ["cards", "casino", "strategy"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/block-blast/": {
+    name: "Block Blast",
+    description: "A block-matching puzzle game to test your spatial logic.",
+    tags: ["puzzle", "matching", "blocks"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/clash-of-tanks/": {
+    name: "Clash of Tanks",
+    description: "Deploy tanks and use strategy to destroy the enemy base.",
+    tags: ["action", "strategy", "war"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/cluster-rush/": {
+    name: "Cluster Rush",
+    description: "Jump between moving trucks in this high-speed platformer.",
+    tags: ["platformer", "action", "reflex"],
+    rTouchMode: "left-right-up",
+    interface: "keyboard"
+  },
+  "/games/cookie-clicker/": {
+    name: "Cookie Clicker",
+    description: "Bake an endless amount of cookies in this addictive idle game.",
+    tags: ["idle", "clicker", "casual"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/dadish/": {
+    name: "Dadish",
+    description: "A platforming adventure featuring a radish who is also a dad.",
+    tags: ["platformer", "adventure", "retro"],
+    rTouchMode: "left-right-up",
+    interface: "keyboard"
+  },
+  "/games/dadish-2/": {
+    name: "Dadish 2",
+    description: "The radish dad returns for more challenging platforming levels.",
+    tags: ["platformer", "adventure", "sequel"],
+    rTouchMode: "left-right-up",
+    interface: "keyboard"
+  },
+  "/games/dadish-3/": {
+    name: "Dadish 3",
+    description: "The third installment of the charming radish platformer series.",
+    tags: ["platformer", "adventure", "physics"],
+    rTouchMode: "left-right-up",
+    interface: "keyboard"
+  },
+  "/games/dadish-3d/": {
+    name: "Dadish 3D",
+    description: "Explore the world of Dadish in a fully 3D platforming environment.",
+    tags: ["3d", "platformer", "adventure"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/drift-boss/": {
+    name: "Drift Boss",
+    description: "Master the art of drifting on a narrow, winding platform.",
+    tags: ["driving", "skill", "casual"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/drive-mad/": {
+    name: "Drive Mad",
+    description: "A physics-based car game with increasingly difficult obstacles.",
+    tags: ["driving", "physics", "skill"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/ducklife-4/": {
+    name: "Duck Life 4",
+    description: "Train your duck to be the ultimate athlete in various disciplines.",
+    tags: ["racing", "simulation", "training"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/flappy-bird/": {
+    name: "Flappy Bird",
+    description: "Navigate a bird through pipes in this classic high-difficulty game.",
+    tags: ["arcade", "reflex", "skill"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/fruit-ninja/": {
+    name: "Fruit Ninja",
+    description: "Slice fruit and avoid bombs in this fast-paced arcade game.",
+    tags: ["action", "arcade", "reflex"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/funny-shooter-2/": {
+    name: "Funny Shooter 2",
+    description: "A wacky and colorful first-person shooter experience.",
+    tags: ["shooter", "3d", "action"],
+    rTouchMode: null,
+    interface: "keyboard"
+  },
+  "/games/geometry-dash/": {
+    name: "Geometry Dash",
+    description: "Jump and fly your way through danger in this rhythm-based platformer.",
+    tags: ["platformer", "rhythm", "skill"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/helix-jump/": {
+    name: "Helix Jump",
+    description: "Navigate a bouncing ball through a rotating helix tower.",
+    tags: ["arcade", "casual", "physics"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/hill-draw/": {
+    name: "Hill Draw",
+    description: "Draw the hills to guide your vehicle safely to the finish.",
+    tags: ["physics", "drawing", "casual"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/hover-racer-drive/": {
+    name: "Hover Racer Drive",
+    description: "High-speed futuristic racing in a hovercraft.",
+    tags: ["racing", "3d", "sci-fi"],
+    rTouchMode: "left-right",
+    interface: "keyboard"
+  },
+  "/games/minecraft/": {
+    name: "Minecraft",
+    description: "Explore, build, and survive in an infinite blocky world.",
+    tags: ["sandbox", "survival", "adventure"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/monkey-mart/": {
+    name: "Monkey Mart",
+    description: "Manage your own supermarket in this fun management game.",
+    tags: ["simulation", "idle", "management"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/monster-tracks/": {
+    name: "Monster Tracks",
+    description: "Drive powerful monster trucks across rugged terrain.",
+    tags: ["driving", "trucks", "physics"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/moto-x3m/": {
+    name: "Moto X3M",
+    description: "A thrilling bike racing game with dozens of levels.",
+    tags: ["racing", "motorcycle", "stunt"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/moto-x3m-2/": {
+    name: "Moto X3M 2",
+    description: "The second part of the intense bike stunt racing series.",
+    tags: ["racing", "motorcycle", "stunt"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/odd-bot-out/": {
+    name: "Odd Bot Out",
+    description: "Help a little robot escape from a factory by solving puzzles.",
+    tags: ["puzzle", "physics", "adventure"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/ovo/": {
+    name: "OvO",
+    description: "A fast-paced platformer focused on parkour and movement.",
+    tags: ["platformer", "parkour", "skill"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/paper-io-2/": {
+    name: "Paper.io 2",
+    description: "Capture as much territory as possible in this multiplayer arena.",
+    tags: ["multiplayer", "strategy", "io"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/polytrack/": {
+    name: "Polytrack",
+    description: "A low-poly racing game where speed and precision are key.",
+    tags: ["racing", "3d", "car"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/retro-bowl/": {
+    name: "Retro Bowl",
+    description: "Manage and play as an American football team in retro style.",
+    tags: ["sports", "football", "management"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/retro-bowl-college/": {
+    name: "Retro Bowl College",
+    description: "Take control of a college football team and win the championship.",
+    tags: ["sports", "football", "management"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/rooftop-snipers/": {
+    name: "Rooftop Snipers",
+    description: "Battle it out on rooftops in this two-player shooter.",
+    tags: ["shooter", "2-player", "action"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/sausage-flip/": {
+    name: "Sausage Flip",
+    description: "Aim and flip the sausage to reach the finish line.",
+    tags: ["physics", "casual", "puzzle"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/slope-multiplayer/": {
+    name: "Slope Multiplayer",
+    description: "Race against others on a steep downhill neon slope.",
+    tags: ["action", "multiplayer", "reflex"],
+    rTouchMode: "left-right",
+    interface: "keyboard"
+  },
+  "/games/slope2/": {
+    name: "Slope 2",
+    description: "The fast-paced sequel to the original downhill slope game.",
+    tags: ["action", "arcade", "reflex"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/soccer-random/": {
+    name: "Soccer Random",
+    description: "A silly and fun soccer game with unpredictable physics.",
+    tags: ["sports", "soccer", "2-player"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/solitaire/": {
+    name: "Solitaire",
+    description: "The classic card-sorting game for single players.",
+    tags: ["cards", "classic", "puzzle"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/stack/": {
+    name: "Stack",
+    description: "Stack blocks as high as you can to build a giant tower.",
+    tags: ["arcade", "casual", "reflex"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/stacktris/": {
+    name: "Stacktris",
+    description: "A combination of stacking and Tetris with physics.",
+    tags: ["puzzle", "physics", "arcade"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/stickman-fight/": {
+    name: "Stickman Fight",
+    description: "Engage in epic stickman battles with various weapons.",
+    tags: ["action", "fighting", "stickman"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/stickman-hook/": {
+    name: "Stickman Hook",
+    description: "Swing through levels using a grappling hook like a pro.",
+    tags: ["action", "physics", "skill"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/subway-surfers/": {
+    name: "Subway Surfers",
+    description: "Run, jump, and dodge trains in this famous endless runner.",
+    tags: ["runner", "action", "reflex"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/survival-race/": {
+    name: "Survival Race",
+    description: "Compete in a race where staying alive is the only goal.",
+    tags: ["racing", "action", "survival"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/there-is-no-game/": {
+    name: "There Is No Game",
+    description: "A meta-adventure that claims to be anything but a game.",
+    tags: ["puzzle", "comedy", "adventure"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/time-shooter-2/": {
+    name: "Time Shooter 2",
+    description: "An action game where time only moves when you move.",
+    tags: ["shooter", "action", "strategy"],
+    rTouchMode: null,
+    interface: "keyboard"
+  },
+  "/games/tiny-fishing/": {
+    name: "Tiny Fishing",
+    description: "Catch and upgrade your way to becoming a fishing expert.",
+    tags: ["casual", "fishing", "upgrade"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
+  "/games/tomb-of-the-mask/": {
+    name: "Tomb of the Mask",
+    description: "Explore a fast-paced vertical labyrinth filled with traps.",
+    tags: ["arcade", "action", "retro"],
+    rTouchMode: "d-pad",
+    interface: "touch-keyboard"
+  },
+  "/games/wordle/": {
+    name: "Wordle",
+    description: "Guess the hidden word in six attempts in this daily puzzle.",
+    tags: ["puzzle", "word", "challenge"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
   }
 };
-
-
-    // Example for future games:
-    // "/games/hover-racer-drive/": {
-    //   name: "Hover Racer Drive",
-    //   description: "a fast keyboard racing game.",
-    //   tags: ["racing", "driving", "fast", "boys", "latest"],
-    //   rTouchMode: "left-right",
-    //   interface: "keyboard"
-    // }
-  };
 
   const SITE_KEYWORDS = ["r", "rr", "games", "fun", "web"];
 
@@ -68,7 +407,7 @@
 
   function getGameDataForCurrentPage() {
     const currentPath = normalizePath(window.location.pathname);
-    log("Current path:", currentPath);
+    log("current path:", currentPath);
     return GAME_CATALOG[currentPath] || null;
   }
 
@@ -78,7 +417,7 @@
       meta = document.createElement("meta");
       meta.name = name;
       document.head.appendChild(meta);
-      log(`Created meta[name="${name}"]`);
+      log(`created meta[name="${name}"]`);
     }
     return meta;
   }
@@ -93,7 +432,7 @@
   }
 
   function injectHeadTags() {
-    log("Injecting shared head tags...");
+    log("injecting shared head tags...");
 
     if (!document.getElementById("favicon")) {
       setOrCreateTag("link", {
@@ -102,9 +441,9 @@
         type: "image/x-icon",
         href: "/logos/RRlogo12.png"
       });
-      log("Added favicon");
+      log("added favicon");
     } else {
-      log("Favicon already exists");
+      log("favicon already exists");
     }
 
     if (!document.querySelector('link[rel="shortcut icon"]')) {
@@ -113,54 +452,54 @@
         href: "/logos/RRlogo12.png",
         type: "image/x-icon"
       });
-      log("Added shortcut icon");
+      log("added shortcut icon");
     } else {
-      log("Shortcut icon already exists");
+      log("shortcut icon already exists");
     }
 
     if (!document.querySelector('meta[name="author"]')) {
       setOrCreateTag("meta", { name: "author", content: "Rutham Renish" });
-      log("Added author meta");
+      log("added author meta");
     } else {
-      log("Author meta already exists");
+      log("author meta already exists");
     }
 
     if (!document.querySelector('meta[name="apple-mobile-web-app-capable"]')) {
       setOrCreateTag("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
-      log("Added apple-mobile-web-app-capable");
+      log("added apple-mobile-web-app-capable");
     } else {
       log("apple-mobile-web-app-capable already exists");
     }
 
     if (!document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')) {
       setOrCreateTag("meta", { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" });
-      log("Added status bar style");
+      log("added status bar style");
     } else {
-      log("Status bar style already exists");
+      log("status bar style already exists");
     }
 
     if (!document.querySelector('meta[name="theme-color"]')) {
       setOrCreateTag("meta", { name: "theme-color", content: "#2a2a2a" });
-      log("Added theme-color");
+      log("added theme-color");
     } else {
       log("theme-color already exists");
     }
 
     if (!document.querySelector('link[rel="apple-touch-icon"]')) {
       setOrCreateTag("link", { rel: "apple-touch-icon", href: "/logos/RRlogo11.jpg" });
-      log("Added apple-touch-icon");
+      log("added apple-touch-icon");
     } else {
       log("apple-touch-icon already exists");
     }
 
     if (!document.querySelector('link[rel="apple-touch-startup-image"]')) {
       setOrCreateTag("link", { rel: "apple-touch-startup-image", href: "/logos/RRlogo12.png" });
-      log("Added apple-touch-startup-image");
+      log("added apple-touch-startup-image");
     } else {
       log("apple-touch-startup-image already exists");
     }
 
-    log("Head tag injection complete");
+    log("head tag injection complete");
   }
 
   function injectScriptTagFromHTML(html, index) {
@@ -169,7 +508,7 @@
     const original = temp.firstElementChild;
 
     if (!original || original.tagName.toLowerCase() !== "script") {
-      warn(`Tag #${index} is not a script tag`, html);
+      warn(`tag #${index} is not a script tag`, html);
       return Promise.resolve();
     }
 
@@ -185,7 +524,7 @@
       : false;
 
     if (exists) {
-      log(`Script already exists, skipping #${index}:`, src);
+      log(`script already exists, skipping #${index}:`, src);
       return Promise.resolve();
     }
 
@@ -196,23 +535,23 @@
 
     return new Promise(resolve => {
       script.addEventListener("load", () => {
-        log(`Loaded script #${index}:`, src || "[inline script]");
+        log(`loaded script #${index}:`, src || "[inline script]");
         resolve();
       });
 
       script.addEventListener("error", (e) => {
-        err(`Failed script #${index}:`, src || "[inline script]", e);
+        err(`failed script #${index}:`, src || "[inline script]", e);
         resolve();
       });
 
       document.body.appendChild(script);
-      log(`Appended script #${index}:`, src || "[inline script]");
+      log(`appended script #${index}:`, src || "[inline script]");
     });
   }
 
   async function injectScriptTags(game) {
-    log("Injecting shared script tags...");
-    log("Before injection, scripts on page:", document.scripts.length);
+    log("injecting shared script tags...");
+    log("before injection, scripts on page:", document.scripts.length);
 
     for (let i = 0; i < RR_SCRIPT_TAGS.length; i++) {
       await injectScriptTagFromHTML(RR_SCRIPT_TAGS[i], i + 1);
@@ -229,36 +568,36 @@
       });
 
       if (!exists) {
-        log("Injecting per-game R-Touch script:", rTouchSrc);
+        log("injecting per-game r-touch script:", rTouchSrc);
 
         await new Promise(resolve => {
           const s = document.createElement("script");
           s.src = rTouchSrc;
           s.addEventListener("load", () => {
-            log("Loaded per-game R-Touch script:", rTouchSrc);
+            log("loaded per-game r-touch script:", rTouchSrc);
             resolve();
           });
           s.addEventListener("error", (e) => {
-            err("Failed per-game R-Touch script:", rTouchSrc, e);
+            err("failed per-game r-touch script:", rTouchSrc, e);
             resolve();
           });
           document.body.appendChild(s);
         });
       } else {
-        log("Per-game R-Touch script already exists, skipping:", rTouchSrc);
+        log("per-game r-touch script already exists, skipping:", rTouchSrc);
       }
     } else {
-      log("No per-game R-Touch script needed");
+      log("no per-game r-touch script needed");
     }
 
-    log("After injection, scripts on page:", document.scripts.length);
-    log("Script tag injection complete");
+    log("after injection, scripts on page:", document.scripts.length);
+    log("script tag injection complete");
   }
 
   function updateHeadForGame(game) {
     if (!game) return;
 
-    log("Updating page-specific head fields for:", game.name);
+    log("updating page-specific head fields for:", game.name);
 
     document.title = game.name;
 
@@ -273,32 +612,60 @@
     ];
     keywordsMeta.content = [...new Set(gameKeywords)].join(", ");
 
-    log("Title set to:", document.title);
-    log("Description set to:", descriptionMeta.content);
-    log("Keywords set to:", keywordsMeta.content);
+    log("title set to:", document.title);
+    log("description set to:", descriptionMeta.content);
+    log("keywords set to:", keywordsMeta.content);
+  }
+
+  function redirectIfNotSignedIn() {
+    const currentPath = normalizePath(window.location.pathname);
+
+    if (!currentPath.startsWith("/games/")) {
+      log("not a game page, skipping auth gate");
+      return;
+    }
+
+    if (!window.firebase || !firebase.auth) {
+      warn("firebase auth not ready yet for auth gate");
+      return;
+    }
+
+    firebase.auth().onAuthStateChanged(user => {
+      if (!user) {
+        const target = window.location.pathname + window.location.search + window.location.hash;
+        const loginUrl = "/settings/login.html?redirect=" + encodeURIComponent(target);
+        warn("user not signed in, redirecting to login:", loginUrl);
+        window.location.replace(loginUrl);
+      } else {
+        log("signed in user allowed:", user.email || user.uid);
+      }
+    });
   }
 
   async function init() {
-    log("Init started");
+    log("init started");
     log("document.readyState =", document.readyState);
 
     const game = getGameDataForCurrentPage();
     if (!game) {
-      warn("No game data found for this path. Nothing injected.");
+      warn("no game data found for this path. nothing injected.");
       return;
     }
 
     injectHeadTags();
     updateHeadForGame(game);
     await injectScriptTags(game);
+    redirectIfNotSignedIn();
 
-    log("Init finished successfully");
+    log("init finished successfully");
   }
 
   if (document.readyState === "loading") {
-    log("Waiting for DOMContentLoaded...");
-    document.addEventListener("DOMContentLoaded", init);
+    log("waiting for domcontentloaded...");
+    document.addEventListener("DOMContentLoaded", () => {
+      init().catch(e => err("init failed:", e));
+    });
   } else {
-    init().catch(e => err("Init failed:", e));
+    init().catch(e => err("init failed:", e));
   }
 })();
