@@ -12,7 +12,7 @@
 
   const SITE_KEYWORDS = ["R", "RR", "Games", "Fun", "Web"];
 
-  // Your reusable RR head tags
+  // Shared RR head tags
   const RR_HEAD_TAGS = [
     '<link id="favicon" rel="icon" type="image/x-icon" href="/logos/RRlogo12.png">',
     '<link rel="shortcut icon" href="/logos/RRlogo12.png" type="image/x-icon">',
@@ -24,7 +24,7 @@
     '<link rel="apple-touch-startup-image" href="/logos/RRlogo12.png">'
   ];
 
-  // Your reusable RR script tags
+  // Shared RR script tags
   const RR_SCRIPT_TAGS = [
     '<script defer src="https://cloud.umami.is/script.js" data-website-id="f493113c-eb84-4958-809a-c84a5c898bf5"></script>',
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>',
@@ -66,6 +66,81 @@
     return meta;
   }
 
+  function injectHeadTags() {
+    const head = document.head;
+    if (!head) return;
+
+    RR_HEAD_TAGS.forEach(html => {
+      const temp = document.createElement("div");
+      temp.innerHTML = html.trim();
+      const el = temp.firstElementChild;
+      if (!el) return;
+
+      const existing =
+        el.id ? document.getElementById(el.id) :
+        document.querySelector(`${el.tagName.toLowerCase()}[href="${el.getAttribute("href") || ""}"]`);
+
+      if (!existing) {
+        head.appendChild(el);
+      }
+    });
+  }
+
+  function injectScriptTagsSequentially() {
+    const scripts = RR_SCRIPT_TAGS.slice();
+
+    const loadNext = () => {
+      if (scripts.length === 0) return;
+
+      const html = scripts.shift();
+      const temp = document.createElement("div");
+      temp.innerHTML = html.trim();
+      const original = temp.firstElementChild;
+      if (!original) {
+        loadNext();
+        return;
+      }
+
+      const src = original.getAttribute("src");
+      if (!src) {
+        document.body.appendChild(original);
+        loadNext();
+        return;
+      }
+
+      const exists = Array.from(document.scripts).some(s => s.src === new URL(src, document.baseURI).href);
+      if (exists) {
+        loadNext();
+        return;
+      }
+
+      const script = document.createElement("script");
+      for (const attr of original.attributes) {
+        script.setAttribute(attr.name, attr.value);
+      }
+
+      script.async = false;
+
+      if (script.src) {
+        script.addEventListener("load", loadNext);
+        script.addEventListener("error", () => {
+          console.warn("[games.js] failed to load script:", script.src);
+          loadNext();
+        });
+      } else {
+        loadNext();
+      }
+
+      document.body.appendChild(script);
+
+      if (!script.src) {
+        loadNext();
+      }
+    };
+
+    loadNext();
+  }
+
   function updateHeadForGame(game) {
     if (!game) return;
 
@@ -87,11 +162,13 @@
     const game = getGameDataForCurrentPage();
     if (!game) return;
 
+    injectHeadTags();
     updateHeadForGame(game);
+    injectScriptTagsSequentially();
 
-    console.log("[games.js] Game:", game.name);
-    console.log("[games.js] RR_HEAD_TAGS ready:", RR_HEAD_TAGS.length);
-    console.log("[games.js] RR_SCRIPT_TAGS ready:", RR_SCRIPT_TAGS.length);
+    console.log("[games.js] injected shared head tags");
+    console.log("[games.js] injected shared script tags");
+    console.log("[games.js] updated page:", game.name);
   }
 
   if (document.readyState === "loading") {
