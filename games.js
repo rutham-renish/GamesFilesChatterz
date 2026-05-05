@@ -21,7 +21,7 @@
       name: "2048",
       description: "The classic 2048 number merging game on The RR Web.",
       tags: ["Puzzle", "Merge", "latest"],
-      rTouch: null,
+      rTouch: d-pad,
       interface: "touch-keyboard"
     }
 
