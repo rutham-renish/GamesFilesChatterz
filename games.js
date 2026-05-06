@@ -220,13 +220,6 @@
     rTouchMode: null,
     interface: "touch-keyboard"
   },
-  "/games/odd-bot-out/": {
-    name: "Odd Bot Out",
-    description: "Help a little robot escape from a factory by solving puzzles.",
-    tags: ["puzzle", "physics", "adventure"],
-    rTouchMode: null,
-    interface: "touch-keyboard"
-  },
   "/games/ovo/": {
     name: "OvO",
     description: "A fast-paced platformer focused on parkour and movement.",
@@ -404,11 +397,21 @@
     '<script src="/rtouch.js"></script>'
   ];
 
+  const RR_HOME_STATE = {
+    query: ""
+  };
+
+  window.RRGamesCatalog = GAME_CATALOG;
+
   function normalizePath(pathname) {
     let path = String(pathname || "/");
     path = path.replace(/index\.html$/i, "");
     if (!path.endsWith("/")) path += "/";
     return path;
+  }
+
+  function isHomePage() {
+    return normalizePath(window.location.pathname) === "/";
   }
 
   function getGameDataForCurrentPage() {
@@ -601,6 +604,7 @@
             log("loaded per-game rtouch script:", rTouchSrc);
             resolve();
           });
+
           s.addEventListener("error", (e) => {
             err("failed per-game rtouch script:", rTouchSrc, e);
             resolve();
@@ -640,10 +644,156 @@
     log("keywords set to:", keywordsMeta.content);
   }
 
-  async function init() {
-    log("init started");
-    log("document.readyState =", document.readyState);
+  function getAllGamesSorted() {
+    return Object.entries(GAME_CATALOG).sort((a, b) => {
+      return String(a[1].name || "").localeCompare(String(b[1].name || ""), undefined, {
+        sensitivity: "base"
+      });
+    });
+  }
 
+  function matchesQuery(game, query) {
+    const q = String(query || "").trim().toLowerCase();
+    if (!q) return true;
+
+    const name = String(game.name || "").toLowerCase();
+    const tags = Array.isArray(game.tags) ? game.tags.join(" ").toLowerCase() : "";
+    const desc = String(game.description || "").toLowerCase();
+
+    return name.includes(q) || tags.includes(q) || desc.includes(q);
+  }
+
+  function createGameCard(path, game) {
+    const card = document.createElement("a");
+    card.className = "game-thumbnail";
+    card.href = path;
+    card.dataset.name = String(game.name || "").toLowerCase();
+    card.dataset.tags = Array.isArray(game.tags) ? game.tags.join(" ") : "";
+    card.dataset.umamiEvent = String(game.name || "").replace(/\s+/g, "-");
+
+    const img = document.createElement("img");
+    img.className = "game-thumbnail";
+    img.src = `${path}logo.png`;
+    img.alt = game.name;
+    img.loading = "lazy";
+
+    const title = document.createElement("p");
+    title.textContent = game.name;
+
+    card.appendChild(img);
+    card.appendChild(title);
+    return card;
+  }
+
+  function ensureLibraryShell() {
+    const gallery = document.querySelector(".gallery");
+    if (!gallery) {
+      warn("homepage gallery not found");
+      return null;
+    }
+
+    let controls = document.getElementById("rr-library-controls");
+    if (!controls) {
+      controls = document.createElement("div");
+      controls.id = "rr-library-controls";
+      controls.style.display = "flex";
+      controls.style.justifyContent = "center";
+      controls.style.alignItems = "center";
+      controls.style.gap = "12px";
+      controls.style.flexWrap = "wrap";
+      controls.style.width = "100%";
+      controls.style.margin = "8px 0 14px";
+      gallery.appendChild(controls);
+    }
+
+    let search = document.getElementById("rr-library-search");
+    if (!search) {
+      search = document.createElement("input");
+      search.id = "rr-library-search";
+      search.type = "search";
+      search.placeholder = "Search games...";
+      search.autocomplete = "off";
+      search.spellcheck = false;
+      search.style.width = "min(520px, 92%)";
+      search.style.maxWidth = "520px";
+      search.style.padding = "10px 12px";
+      search.style.border = "2px solid #5cc93b";
+      search.style.borderRadius = "8px";
+      search.style.background = "#dedede";
+      search.style.color = "#2a2a2a";
+      search.style.fontFamily = "inherit";
+      search.style.fontSize = "16px";
+      search.style.boxSizing = "border-box";
+      controls.appendChild(search);
+    }
+
+    let count = document.getElementById("rr-library-count");
+    if (!count) {
+      count = document.createElement("div");
+      count.id = "rr-library-count";
+      count.style.color = "#dedede";
+      count.style.fontSize = "15px";
+      count.style.whiteSpace = "nowrap";
+      controls.appendChild(count);
+    }
+
+    let grid = document.getElementById("rr-library-grid");
+    if (!grid) {
+      grid = document.createElement("div");
+      grid.id = "rr-library-grid";
+      grid.style.display = "flex";
+      grid.style.justifyContent = "center";
+      grid.style.gap = "20px";
+      grid.style.flexWrap = "wrap";
+      grid.style.width = "100%";
+      grid.style.marginTop = "8px";
+      gallery.appendChild(grid);
+    }
+
+    return { gallery, controls, search, count, grid };
+  }
+
+  function renderAppLibrary() {
+    const ui = ensureLibraryShell();
+    if (!ui) return;
+
+    const { search, count, grid } = ui;
+    const allGames = getAllGamesSorted();
+
+    function draw() {
+      const query = String(search.value || "").trim();
+      RR_HOME_STATE.query = query;
+
+      grid.innerHTML = "";
+
+      const shown = allGames.filter(([, game]) => matchesQuery(game, query));
+
+      if (shown.length === 0) {
+        const empty = document.createElement("p");
+        empty.textContent = "No games found.";
+        grid.appendChild(empty);
+      } else {
+        const frag = document.createDocumentFragment();
+        for (const [path, game] of shown) {
+          frag.appendChild(createGameCard(path, game));
+        }
+        grid.appendChild(frag);
+      }
+
+      count.textContent = `${shown.length} / ${allGames.length} games`;
+      log("library rendered", { query, shown: shown.length, total: allGames.length });
+    }
+
+    if (!search.dataset.rrBound) {
+      search.dataset.rrBound = "1";
+      search.addEventListener("input", draw);
+      search.addEventListener("search", draw);
+    }
+
+    draw();
+  }
+
+  async function initGamePage() {
     const game = getGameDataForCurrentPage();
     if (!game) {
       warn("no game data found for this path. nothing injected.");
@@ -654,7 +804,25 @@
     updateHeadForGame(game);
     await injectScripts(game);
 
-    log("init finished successfully");
+    log("game page init finished successfully");
+  }
+
+  function initHomepage() {
+    log("homepage init started");
+    renderAppLibrary();
+    log("homepage init finished");
+  }
+
+  async function init() {
+    log("init started");
+    log("document.readyState =", document.readyState);
+
+    if (isHomePage()) {
+      initHomepage();
+      return;
+    }
+
+    await initGamePage();
   }
 
   if (document.readyState === "loading") {
