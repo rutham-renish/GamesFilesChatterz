@@ -18,8 +18,9 @@
     #gameMenu {
       position: fixed;
       background: #2a2a2a;
-      border: 1px solid #5cc93b;
-      border-radius: 5px;
+      border: 4px solid #5cc93b;
+      border-radius: 8px;
+      box-shadow: 4px 4px #5cc93b;
       padding: 4px 0;
       display: none; flex-direction: column;
       z-index: 2000;
