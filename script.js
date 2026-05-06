@@ -27,6 +27,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const db = firebase.firestore();
   const publicPages = ["/", "/index.html", "/settings/login.html"];
   const currentPath = window.location.pathname;
+  const isGamePage = currentPath.startsWith("/games/");
 
   const userFullNameSpan = document.getElementById("user-fullname");
   const emailSigninInput = document.querySelector(".email-signin");
@@ -566,11 +567,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function unifiedAuthHandler(user) {
     if (!user) {
-      if (!rrVerificationPending) handleSignedOut();
-      if (!publicPages.includes(currentPath)) {
+      rrDbg("No signed-in user");
+      if (isGamePage) {
         const target = window.location.pathname + window.location.search + window.location.hash;
         window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
+        return;
       }
+      handleSignedOut();
       return;
     }
 
@@ -593,7 +596,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
       try { await firebase.auth().signOut(); } catch (e) { rrWarn("Auto sign-out failed:", e); }
       if (!rrVerificationPending) handleSignedOut();
-      if (!publicPages.includes(currentPath)) {
+
+      if (isGamePage) {
         const target = window.location.pathname + window.location.search + window.location.hash;
         window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
       }
@@ -609,66 +613,65 @@ document.addEventListener("DOMContentLoaded", () => {
     try { await unifiedAuthHandler(u); } catch (e) { rrErr("unifiedAuthHandler error:", e); handleSignedOut(); }
   });
 
-  // ---------- SIGN UP ----------
-if (signUpBtn) {
-  signUpBtn.addEventListener("click", async () => {
-    const fullName = (nameSignupInput && nameSignupInput.value || "").trim();
-    const email = (emailSignupInput && emailSignupInput.value || "").trim();
-    const pwd = (passwordSignupInput && passwordSignupInput.value || "");
-    if (errorSignupMsg) errorSignupMsg.textContent = "";
+  if (signUpBtn) {
+    signUpBtn.addEventListener("click", async () => {
+      const fullName = (nameSignupInput && nameSignupInput.value || "").trim();
+      const email = (emailSignupInput && emailSignupInput.value || "").trim();
+      const pwd = (passwordSignupInput && passwordSignupInput.value || "");
+      if (errorSignupMsg) errorSignupMsg.textContent = "";
 
-    if (!termsCheckbox || !termsCheckbox.checked) {
-      if (errorSignupMsg) errorSignupMsg.textContent = "You must accept the Terms & Conditions to sign up.";
-      return;
-    }
+      if (!termsCheckbox || !termsCheckbox.checked) {
+        if (errorSignupMsg) errorSignupMsg.textContent = "You must accept the Terms & Conditions to sign up.";
+        return;
+      }
 
-    if (!fullName || !email || !pwd) {
-      if (errorSignupMsg) errorSignupMsg.textContent = "Enter name, email and password.";
-      return;
-    }
+      if (!fullName || !email || !pwd) {
+        if (errorSignupMsg) errorSignupMsg.textContent = "Enter name, email and password.";
+        return;
+      }
 
-    try {
-      rrLastAuthEmail = email;
-      rrDbg("SIGN UP clicked", { email, fullName });
+      try {
+        rrLastAuthEmail = email;
+        rrDbg("SIGN UP clicked", { email, fullName });
 
-      const cred = await firebase.auth().createUserWithEmailAndPassword(email, pwd);
-      const user = cred.user;
+        const cred = await firebase.auth().createUserWithEmailAndPassword(email, pwd);
+        const user = cred.user;
 
-      rrVerificationPending = true;
-      sessionStorage.setItem("rr_just_signed_up", "1");
+        rrVerificationPending = true;
+        sessionStorage.setItem("rr_just_signed_up", "1");
 
-      await waitForAuthReady(user, 6000);
+        await waitForAuthReady(user, 6000);
 
-      rrDbg("SIGN UP success", { uid: user.uid, email: user.email, verified: user.emailVerified });
+        rrDbg("SIGN UP success", { uid: user.uid, email: user.email, verified: user.emailVerified });
 
-      try { await user.updateProfile({ displayName: fullName }); } catch (e) { rrWarn("updateProfile failed:", e); }
-      try { await db.collection("userdata").doc(user.uid).set({ fullName: fullName }, { merge: true }); } catch (e) { rrWarn("saving userdata failed:", e); }
+        try { await user.updateProfile({ displayName: fullName }); } catch (e) { rrWarn("updateProfile failed:", e); }
+        try { await db.collection("userdata").doc(user.uid).set({ fullName: fullName }, { merge: true }); } catch (e) { rrWarn("saving userdata failed:", e); }
 
-      const ok1 = await createSignupProfileDoc(user, fullName, email);
-      const ok2 = await syncProfileDocForUser(user, email);
-      rrDbg("SIGN UP profile results", { createSignupProfileDoc: ok1, syncProfileDocForUser: ok2 });
+        const ok1 = await createSignupProfileDoc(user, fullName, email);
+        const ok2 = await syncProfileDocForUser(user, email);
+        rrDbg("SIGN UP profile results", { createSignupProfileDoc: ok1, syncProfileDocForUser: ok2 });
 
-      try { await user.sendEmailVerification(); } catch (e) { rrWarn("sendEmailVerification:", e); }
+        try { await user.sendEmailVerification(); } catch (e) { rrWarn("sendEmailVerification:", e); }
 
-      showVerifyWindow(user, "Verification email sent. Check your inbox.");
+        showVerifyWindow(user, "Verification email sent. Check your inbox.");
 
-      setTimeout(() => sessionStorage.removeItem("rr_just_signed_up"), 10000);
-    } catch (err) {
-      rrErr("signup error:", err);
-      rrVerificationPending = false;
+        setTimeout(() => sessionStorage.removeItem("rr_just_signed_up"), 10000);
+      } catch (err) {
+        rrErr("signup error:", err);
+        rrVerificationPending = false;
 
-      if (errorSignupMsg) {
-        if (err.code === "auth/email-already-in-use") {
-          errorSignupMsg.textContent = "Email already used, try to Sign IN";
-        } else if (err.message && err.message.toLowerCase().includes("network error")) {
-          errorSignupMsg.textContent = "There is a network issue, try again later.";
-        } else {
-          errorSignupMsg.textContent = err.message || "Signup failed.";
+        if (errorSignupMsg) {
+          if (err.code === "auth/email-already-in-use") {
+            errorSignupMsg.textContent = "Email already used, try to Sign IN";
+          } else if (err.message && err.message.toLowerCase().includes("network error")) {
+            errorSignupMsg.textContent = "There is a network issue, try again later.";
+          } else {
+            errorSignupMsg.textContent = err.message || "Signup failed.";
+          }
         }
       }
-    }
-  });
-}
+    });
+  }
 
   if (signInBtn) {
     signInBtn.addEventListener("click", async () => {
