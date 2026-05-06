@@ -136,6 +136,13 @@
     rTouchMode: null,
     interface: "touch-keyboard"
   },
+  "/games/football-legends/": {
+    name: "Football Legends",
+    description: "Football Legends by MadPuffers is a fast-paced, action-packed cartoon soccer game featuring 1v1 or 2v2 matches with over 20 teams",
+    tags: ["sports", "football", "2-player"],
+    rTouchMode: null,
+    interface: "touch-keyboard"
+  },
   "/games/fruit-ninja/": {
     name: "Fruit Ninja",
     description: "Slice fruit and avoid bombs in this fast-paced arcade game.",
