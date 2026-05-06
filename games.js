@@ -375,8 +375,8 @@
     interface: "touch-keyboard"
   }
 };
-  
-  const SITE_KEYWORDS = ["R", "RR", "Games", "Fun", "Web"];
+
+  const SITE_KEYWORDS = ["r", "rr", "games", "fun", "web"];
 
   const RR_HEAD_TAGS = [
     '<link id="favicon" rel="icon" type="image/x-icon" href="/logos/RRlogo12.png">',
@@ -389,14 +389,20 @@
     '<link rel="apple-touch-startup-image" href="/logos/RRlogo12.png">'
   ];
 
-  const RR_SCRIPT_TAGS = [
-    '<script defer src="https://cloud.umami.is/script.js" data-website-id="f493113c-eb84-4958-809a-c84a5c898bf5"></script>',
+  const PRE_AUTH_SCRIPT_TAGS = [
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>',
-    '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>',
+    '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>'
+  ];
+
+  const POST_AUTH_SCRIPT_TAGS = [
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>',
+    '<script defer src="https://cloud.umami.is/script.js" data-website-id="f493113c-eb84-4958-809a-c84a5c898bf5"></script>',
     '<script type="text/javascript" src="/script.js"></script>',
     '<script src="/rtouch.js"></script>'
   ];
+
+  const BLOCKER_ID = "rr-game-login-blocker";
+  let accessAllowed = false;
 
   function normalizePath(pathname) {
     let path = String(pathname || "/");
@@ -429,6 +435,154 @@
     }
     parent.appendChild(el);
     return el;
+  }
+
+  function installLoginBlocker() {
+    if (document.getElementById(BLOCKER_ID)) return;
+
+    const blocker = document.createElement("div");
+    blocker.id = BLOCKER_ID;
+    blocker.style.cssText = [
+      "position:fixed",
+      "inset:0",
+      "z-index:2147483647",
+      "background:rgba(0,0,0,0.92)",
+      "display:flex",
+      "align-items:center",
+      "justify-content:center",
+      "color:#fff",
+      "font-family:Arial, sans-serif",
+      "font-size:18px",
+      "text-align:center",
+      "padding:20px"
+    ].join(";");
+
+    blocker.innerHTML = "<div>please sign in to play</div>";
+    document.documentElement.appendChild(blocker);
+
+    const stop = (e) => {
+      if (!accessAllowed) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return false;
+      }
+    };
+
+    window.addEventListener("keydown", stop, true);
+    window.addEventListener("keyup", stop, true);
+    window.addEventListener("keypress", stop, true);
+    window.addEventListener("mousedown", stop, true);
+    window.addEventListener("mouseup", stop, true);
+    window.addEventListener("click", stop, true);
+    window.addEventListener("touchstart", stop, true);
+    window.addEventListener("touchend", stop, true);
+    window.addEventListener("pointerdown", stop, true);
+    window.addEventListener("pointerup", stop, true);
+
+    log("login blocker installed");
+  }
+
+  function removeLoginBlocker() {
+    const blocker = document.getElementById(BLOCKER_ID);
+    if (blocker) blocker.remove();
+    accessAllowed = true;
+    log("login blocker removed");
+  }
+
+  async function waitForAuthUser(timeoutMs = 4000) {
+    if (!window.firebase || !firebase.auth) {
+      warn("firebase auth not available yet");
+      return null;
+    }
+
+    return await new Promise(resolve => {
+      let done = false;
+
+      const finish = (user) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        unsubscribe();
+        resolve(user || null);
+      };
+
+      const unsubscribe = firebase.auth().onAuthStateChanged(user => {
+        log("auth state changed:", user ? (user.email || user.uid) : "no user");
+        finish(user);
+      });
+
+      const timer = setTimeout(() => {
+        warn("auth wait timed out");
+        finish(firebase.auth().currentUser || null);
+      }, timeoutMs);
+    });
+  }
+
+  async function injectPreAuthScripts() {
+    log("injecting pre-auth scripts...");
+    for (let i = 0; i < PRE_AUTH_SCRIPT_TAGS.length; i++) {
+      const html = PRE_AUTH_SCRIPT_TAGS[i];
+      const temp = document.createElement("div");
+      temp.innerHTML = html.trim();
+      const original = temp.firstElementChild;
+      if (!original || original.tagName.toLowerCase() !== "script") continue;
+
+      const src = original.getAttribute("src");
+      const exists = src
+        ? Array.from(document.scripts).some(s => {
+            try {
+              return new URL(s.src).href === new URL(src, document.baseURI).href;
+            } catch {
+              return false;
+            }
+          })
+        : false;
+
+      if (exists) {
+        log("pre-auth script already exists, skipping:", src);
+        continue;
+      }
+
+      await new Promise(resolve => {
+        const script = document.createElement("script");
+        for (const attr of original.attributes) {
+          script.setAttribute(attr.name, attr.value);
+        }
+        script.addEventListener("load", () => {
+          log("loaded pre-auth script:", src || "[inline script]");
+          resolve();
+        });
+        script.addEventListener("error", (e) => {
+          err("failed pre-auth script:", src || "[inline script]", e);
+          resolve();
+        });
+        document.body.appendChild(script);
+        log("appended pre-auth script:", src || "[inline script]");
+      });
+    }
+  }
+
+  function updateHeadForGame(game) {
+    if (!game) return;
+
+    log("updating page-specific head fields for:", game.name);
+
+    document.title = game.name;
+
+    const descriptionMeta = ensureMeta("description");
+    descriptionMeta.content = game.description;
+
+    const keywordsMeta = ensureMeta("keywords");
+    const gameKeywords = [
+      ...SITE_KEYWORDS,
+      game.name.toLowerCase(),
+      ...(Array.isArray(game.tags) ? game.tags.map(t => String(t).toLowerCase()) : [])
+    ];
+    keywordsMeta.content = [...new Set(gameKeywords)].join(", ");
+
+    log("title set to:", document.title);
+    log("description set to:", descriptionMeta.content);
+    log("keywords set to:", keywordsMeta.content);
   }
 
   function injectHeadTags() {
@@ -549,12 +703,12 @@
     });
   }
 
-  async function injectScriptTags(game) {
-    log("injecting shared script tags...");
-    log("before injection, scripts on page:", document.scripts.length);
+  async function injectPostAuthScripts(game) {
+    log("injecting post-auth scripts...");
+    log("before post-auth injection, scripts on page:", document.scripts.length);
 
-    for (let i = 0; i < RR_SCRIPT_TAGS.length; i++) {
-      await injectScriptTagFromHTML(RR_SCRIPT_TAGS[i], i + 1);
+    for (let i = 0; i < POST_AUTH_SCRIPT_TAGS.length; i++) {
+      await injectScriptTagFromHTML(POST_AUTH_SCRIPT_TAGS[i], i + 1);
     }
 
     if (game && game.rTouchMode) {
@@ -568,78 +722,30 @@
       });
 
       if (!exists) {
-        log("injecting per-game r-touch script:", rTouchSrc);
+        log("injecting per-game rtouch script:", rTouchSrc);
 
         await new Promise(resolve => {
           const s = document.createElement("script");
           s.src = rTouchSrc;
           s.addEventListener("load", () => {
-            log("loaded per-game r-touch script:", rTouchSrc);
+            log("loaded per-game rtouch script:", rTouchSrc);
             resolve();
           });
           s.addEventListener("error", (e) => {
-            err("failed per-game r-touch script:", rTouchSrc, e);
+            err("failed per-game rtouch script:", rTouchSrc, e);
             resolve();
           });
           document.body.appendChild(s);
         });
       } else {
-        log("per-game r-touch script already exists, skipping:", rTouchSrc);
+        log("per-game rtouch script already exists, skipping:", rTouchSrc);
       }
     } else {
-      log("no per-game r-touch script needed");
+      log("no per-game rtouch script needed");
     }
 
-    log("after injection, scripts on page:", document.scripts.length);
-    log("script tag injection complete");
-  }
-
-  function updateHeadForGame(game) {
-    if (!game) return;
-
-    log("updating page-specific head fields for:", game.name);
-
-    document.title = game.name;
-
-    const descriptionMeta = ensureMeta("description");
-    descriptionMeta.content = game.description;
-
-    const keywordsMeta = ensureMeta("keywords");
-    const gameKeywords = [
-      ...SITE_KEYWORDS,
-      game.name.toLowerCase(),
-      ...(Array.isArray(game.tags) ? game.tags.map(t => String(t).toLowerCase()) : [])
-    ];
-    keywordsMeta.content = [...new Set(gameKeywords)].join(", ");
-
-    log("title set to:", document.title);
-    log("description set to:", descriptionMeta.content);
-    log("keywords set to:", keywordsMeta.content);
-  }
-
-  function redirectIfNotSignedIn() {
-    const currentPath = normalizePath(window.location.pathname);
-
-    if (!currentPath.startsWith("/games/")) {
-      log("not a game page, skipping auth gate");
-      return;
-    }
-
-    if (!window.firebase || !firebase.auth) {
-      warn("firebase auth not ready yet for auth gate");
-      return;
-    }
-
-    firebase.auth().onAuthStateChanged(user => {
-      if (!user) {
-        const target = window.location.pathname + window.location.search + window.location.hash;
-        const loginUrl = "/settings/login.html?redirect=" + encodeURIComponent(target);
-        warn("user not signed in, redirecting to login:", loginUrl);
-        window.location.replace(loginUrl);
-      } else {
-        log("signed in user allowed:", user.email || user.uid);
-      }
-    });
+    log("after post-auth injection, scripts on page:", document.scripts.length);
+    log("post-auth script injection complete");
   }
 
   async function init() {
@@ -652,10 +758,23 @@
       return;
     }
 
+    installLoginBlocker();
+    await injectPreAuthScripts();
+
+    const user = await waitForAuthUser(4000);
+    if (!user) {
+      const target = window.location.pathname + window.location.search + window.location.hash;
+      const loginUrl = "/settings/login.html?redirect=" + encodeURIComponent(target);
+      warn("no signed-in user, redirecting to login:", loginUrl);
+      window.location.replace(loginUrl);
+      return;
+    }
+
+    removeLoginBlocker();
+
     injectHeadTags();
     updateHeadForGame(game);
-    await injectScriptTags(game);
-    redirectIfNotSignedIn();
+    await injectPostAuthScripts(game);
 
     log("init finished successfully");
   }
