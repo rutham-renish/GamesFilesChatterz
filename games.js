@@ -8,6 +8,10 @@
     if (DEBUG) console.log("[games.js]", ...args);
   }
 
+  function print(...args) {
+    if (DEBUG) console.log("[games.js]", ...args);
+  }
+
   function warn(...args) {
     console.warn("[games.js]", ...args);
   }
@@ -413,7 +417,7 @@
 
   function getGameDataForCurrentPage() {
     const currentPath = normalizePath(window.location.pathname);
-    log("current path:", currentPath);
+    print("current path:", currentPath);
     return GAME_CATALOG[currentPath] || null;
   }
 
@@ -423,7 +427,7 @@
       meta = document.createElement("meta");
       meta.name = name;
       document.head.appendChild(meta);
-      log(`created meta[name="${name}"]`);
+      print(`created meta[name="${name}"]`);
     }
     return meta;
   }
@@ -479,14 +483,14 @@
     window.addEventListener("pointerdown", stop, true);
     window.addEventListener("pointerup", stop, true);
 
-    log("login blocker installed");
+    print("login blocker installed");
   }
 
   function removeLoginBlocker() {
     const blocker = document.getElementById(BLOCKER_ID);
     if (blocker) blocker.remove();
     accessAllowed = true;
-    log("login blocker removed");
+    print("login blocker removed");
   }
 
   async function waitForAuthUser(timeoutMs = 4000) {
@@ -507,7 +511,7 @@
       };
 
       const unsubscribe = firebase.auth().onAuthStateChanged(user => {
-        log("auth state changed:", user ? (user.email || user.uid) : "no user");
+        print("auth state changed:", user ? (user.email || user.uid) : "no user");
         finish(user);
       });
 
@@ -519,7 +523,7 @@
   }
 
   async function injectPreAuthScripts() {
-    log("injecting pre-auth scripts...");
+    print("injecting pre-auth scripts...");
     for (let i = 0; i < PRE_AUTH_SCRIPT_TAGS.length; i++) {
       const html = PRE_AUTH_SCRIPT_TAGS[i];
       const temp = document.createElement("div");
@@ -539,7 +543,7 @@
         : false;
 
       if (exists) {
-        log("pre-auth script already exists, skipping:", src);
+        print("pre-auth script already exists, skipping:", src);
         continue;
       }
 
@@ -549,7 +553,7 @@
           script.setAttribute(attr.name, attr.value);
         }
         script.addEventListener("load", () => {
-          log("loaded pre-auth script:", src || "[inline script]");
+          print("loaded pre-auth script:", src || "[inline script]");
           resolve();
         });
         script.addEventListener("error", (e) => {
@@ -557,7 +561,7 @@
           resolve();
         });
         document.body.appendChild(script);
-        log("appended pre-auth script:", src || "[inline script]");
+        print("appended pre-auth script:", src || "[inline script]");
       });
     }
   }
@@ -565,7 +569,7 @@
   function updateHeadForGame(game) {
     if (!game) return;
 
-    log("updating page-specific head fields for:", game.name);
+    print("updating page-specific head fields for:", game.name);
 
     document.title = game.name;
 
@@ -580,13 +584,13 @@
     ];
     keywordsMeta.content = [...new Set(gameKeywords)].join(", ");
 
-    log("title set to:", document.title);
-    log("description set to:", descriptionMeta.content);
-    log("keywords set to:", keywordsMeta.content);
+    print("title set to:", document.title);
+    print("description set to:", descriptionMeta.content);
+    print("keywords set to:", keywordsMeta.content);
   }
 
   function injectHeadTags() {
-    log("injecting shared head tags...");
+    print("injecting shared head tags...");
 
     if (!document.getElementById("favicon")) {
       setOrCreateTag("link", {
@@ -595,9 +599,9 @@
         type: "image/x-icon",
         href: "/logos/RRlogo12.png"
       });
-      log("added favicon");
+      print("added favicon");
     } else {
-      log("favicon already exists");
+      print("favicon already exists");
     }
 
     if (!document.querySelector('link[rel="shortcut icon"]')) {
@@ -606,54 +610,54 @@
         href: "/logos/RRlogo12.png",
         type: "image/x-icon"
       });
-      log("added shortcut icon");
+      print("added shortcut icon");
     } else {
-      log("shortcut icon already exists");
+      print("shortcut icon already exists");
     }
 
     if (!document.querySelector('meta[name="author"]')) {
       setOrCreateTag("meta", { name: "author", content: "Rutham Renish" });
-      log("added author meta");
+      print("added author meta");
     } else {
-      log("author meta already exists");
+      print("author meta already exists");
     }
 
     if (!document.querySelector('meta[name="apple-mobile-web-app-capable"]')) {
       setOrCreateTag("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
-      log("added apple-mobile-web-app-capable");
+      print("added apple-mobile-web-app-capable");
     } else {
-      log("apple-mobile-web-app-capable already exists");
+      print("apple-mobile-web-app-capable already exists");
     }
 
     if (!document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')) {
       setOrCreateTag("meta", { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" });
-      log("added status bar style");
+      print("added status bar style");
     } else {
-      log("status bar style already exists");
+      print("status bar style already exists");
     }
 
     if (!document.querySelector('meta[name="theme-color"]')) {
       setOrCreateTag("meta", { name: "theme-color", content: "#2a2a2a" });
-      log("added theme-color");
+      print("added theme-color");
     } else {
-      log("theme-color already exists");
+      print("theme-color already exists");
     }
 
     if (!document.querySelector('link[rel="apple-touch-icon"]')) {
       setOrCreateTag("link", { rel: "apple-touch-icon", href: "/logos/RRlogo11.jpg" });
-      log("added apple-touch-icon");
+      print("added apple-touch-icon");
     } else {
-      log("apple-touch-icon already exists");
+      print("apple-touch-icon already exists");
     }
 
     if (!document.querySelector('link[rel="apple-touch-startup-image"]')) {
       setOrCreateTag("link", { rel: "apple-touch-startup-image", href: "/logos/RRlogo12.png" });
-      log("added apple-touch-startup-image");
+      print("added apple-touch-startup-image");
     } else {
-      log("apple-touch-startup-image already exists");
+      print("apple-touch-startup-image already exists");
     }
 
-    log("head tag injection complete");
+    print("head tag injection complete");
   }
 
   function injectScriptTagFromHTML(html, index) {
@@ -678,7 +682,7 @@
       : false;
 
     if (exists) {
-      log(`script already exists, skipping #${index}:`, src);
+      print(`script already exists, skipping #${index}:`, src);
       return Promise.resolve();
     }
 
@@ -689,7 +693,7 @@
 
     return new Promise(resolve => {
       script.addEventListener("load", () => {
-        log(`loaded script #${index}:`, src || "[inline script]");
+        print(`loaded script #${index}:`, src || "[inline script]");
         resolve();
       });
 
@@ -699,12 +703,14 @@
       });
 
       document.body.appendChild(script);
-      log(`appended script #${index}:`, src || "[inline script]");
+      print(`appended script #${index}:`, src || "[inline script]");
     });
   }
 
   function getRTouchScriptSrc(mode) {
     const clean = String(mode || "").trim().toLowerCase();
+    print("rtouch mode raw:", mode, "clean:", clean);
+
     if (!clean) return null;
 
     if (clean === "left-right" || clean === "d-pad" || clean === "left-right-up") {
@@ -716,14 +722,16 @@
   }
 
   async function injectPostAuthScripts(game) {
-    log("injecting post-auth scripts...");
-    log("before post-auth injection, scripts on page:", document.scripts.length);
+    print("injecting post-auth scripts...");
+    print("before post-auth injection, scripts on page:", document.scripts.length);
 
     for (let i = 0; i < POST_AUTH_SCRIPT_TAGS.length; i++) {
       await injectScriptTagFromHTML(POST_AUTH_SCRIPT_TAGS[i], i + 1);
     }
 
     const rTouchSrc = getRTouchScriptSrc(game && game.rTouchMode);
+    print("resolved rTouch script src:", rTouchSrc);
+
     if (rTouchSrc) {
       const exists = Array.from(document.scripts).some(s => {
         try {
@@ -733,36 +741,42 @@
         }
       });
 
+      print("rtouch script exists already?:", exists);
+
       if (!exists) {
-        log("injecting per-game rtouch script:", rTouchSrc);
+        print("injecting per-game rtouch script:", rTouchSrc);
 
         await new Promise(resolve => {
           const s = document.createElement("script");
           s.src = rTouchSrc;
+          s.async = false;
+
           s.addEventListener("load", () => {
-            log("loaded per-game rtouch script:", rTouchSrc);
+            print("loaded per-game rtouch script:", rTouchSrc);
             resolve();
           });
           s.addEventListener("error", (e) => {
             err("failed per-game rtouch script:", rTouchSrc, e);
             resolve();
           });
+
           document.body.appendChild(s);
+          print("appended per-game rtouch script:", rTouchSrc);
         });
       } else {
-        log("per-game rtouch script already exists, skipping:", rTouchSrc);
+        print("per-game rtouch script already exists, skipping:", rTouchSrc);
       }
     } else {
-      log("no per-game rtouch script needed");
+      print("no per-game rtouch script needed");
     }
 
-    log("after post-auth injection, scripts on page:", document.scripts.length);
-    log("post-auth script injection complete");
+    print("after post-auth injection, scripts on page:", document.scripts.length);
+    print("post-auth script injection complete");
   }
 
   async function init() {
-    log("init started");
-    log("document.readyState =", document.readyState);
+    print("init started");
+    print("document.readyState =", document.readyState);
 
     const game = getGameDataForCurrentPage();
     if (!game) {
@@ -788,11 +802,11 @@
     updateHeadForGame(game);
     await injectPostAuthScripts(game);
 
-    log("init finished successfully");
+    print("init finished successfully");
   }
 
   if (document.readyState === "loading") {
-    log("waiting for domcontentloaded...");
+    print("waiting for domcontentloaded...");
     document.addEventListener("DOMContentLoaded", () => {
       init().catch(e => err("init failed:", e));
     });
