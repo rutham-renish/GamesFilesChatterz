@@ -8,174 +8,224 @@
 
 
 <url>
-  <loc>https://therrweb.netlify.app/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
+  <loc>https://therrweb.github.io/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
   <priority>1.00</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
+  <loc>https://therrweb.github.io/settings/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
   <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/2048/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/2048/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/8-ball-pool/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/basket-random/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/basket-random/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/basketball-stars/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/basketball-stars/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/bitlife/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/bitlife/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/blackjack/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/block-blast/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/block-blast/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/cluster-rush/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/clash-of-tanks/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/cookie-clicker/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/cluster-rush/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/crossy-road/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/cookie-clicker/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/dadish/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/crossy-road/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/dadish-2/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/dadish/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/drive-mad/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/dadish-2/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/flappy-bird/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/dadish-3/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/fruit-ninja/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/drive-mad/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/helix-jump/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/ducklife-4/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/hill-draw/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/flappy-bird/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/hover-racer-drive/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/fruit-ninja/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/monkey-mart/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/helix-jump/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/monster-tracks/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/hill-draw/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/moto-x3m/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/hover-racer-drive/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/ovo/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/minecraft/demo/index.html</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/retro-bowl/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/monkey-mart/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/rooftop-snipers/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/monster-tracks/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/run3/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/moto-x3m/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/sausage-flip/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/moto-x3m-2/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/soccer-random/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/ovo/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/stacktris/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/paper-io-2/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/stickman-hook/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/polytrack/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/subway-surfers/game</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/retro-bowl/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/there-is-no-game/game</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/retro-bowl-college/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/wordle/</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.64</priority>
+  <loc>https://therrweb.github.io/games/rooftop-snipers/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 <url>
-  <loc>https://therrweb.netlify.app/games/cluster-rush/game.html</loc>
-  <lastmod>2025-05-09T05:36:30+00:00</lastmod>
-  <priority>0.51</priority>
+  <loc>https://therrweb.github.io/games/sausage-flip/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
+</url>
+<url>
+  <loc>https://therrweb.github.io/games/slope-multiplayer/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
+</url>
+<url>
+  <loc>https://therrweb.github.io/games/soccer-random/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
+</url>
+<url>
+  <loc>https://therrweb.github.io/games/solitaire/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
+</url>
+<url>
+  <loc>https://therrweb.github.io/games/stack/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
+</url>
+<url>
+  <loc>https://therrweb.github.io/games/stacktris/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
+</url>
+<url>
+  <loc>https://therrweb.github.io/games/stickman-fight/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
+</url>
+<url>
+  <loc>https://therrweb.github.io/games/stickman-hook/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
+</url>
+<url>
+  <loc>https://therrweb.github.io/games/subway-surfers/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
+</url>
+<url>
+  <loc>https://therrweb.github.io/games/there-is-no-game/</loc>
+  <lastmod>2026-05-06T04:42:53+00:00</lastmod>
+  <priority>0.80</priority>
+</url>
+<url>
+  <loc>https://therrweb.github.io/games/wordle/</loc>
+  <lastmod>2026-05-06T04:42:52+00:00</lastmod>
+  <priority>0.80</priority>
 </url>
 
 
