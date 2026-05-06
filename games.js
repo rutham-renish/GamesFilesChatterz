@@ -703,6 +703,18 @@
     });
   }
 
+  function getRTouchScriptSrc(mode) {
+    const clean = String(mode || "").trim().toLowerCase();
+    if (!clean) return null;
+
+    if (clean === "left-right" || clean === "d-pad" || clean === "left-right-up") {
+      return `/rtouch/${clean}.js`;
+    }
+
+    warn("unknown rTouchMode:", clean);
+    return null;
+  }
+
   async function injectPostAuthScripts(game) {
     log("injecting post-auth scripts...");
     log("before post-auth injection, scripts on page:", document.scripts.length);
@@ -711,8 +723,8 @@
       await injectScriptTagFromHTML(POST_AUTH_SCRIPT_TAGS[i], i + 1);
     }
 
-    if (game && game.rTouchMode) {
-      const rTouchSrc = `/rtouch/${game.rTouchMode}.js`;
+    const rTouchSrc = getRTouchScriptSrc(game && game.rTouchMode);
+    if (rTouchSrc) {
       const exists = Array.from(document.scripts).some(s => {
         try {
           return new URL(s.src).href === new URL(rTouchSrc, document.baseURI).href;
