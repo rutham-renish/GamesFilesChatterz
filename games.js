@@ -733,6 +733,7 @@
       search.style.padding = "10px 12px";
       search.style.border = "2px solid #5cc93b";
       search.style.borderRadius = "8px";
+      search.style.boxShadow = "4px 4px #5cc93b";
       search.style.background = "#dedede";
       search.style.color = "#2a2a2a";
       search.style.fontFamily = "inherit";
