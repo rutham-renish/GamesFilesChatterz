@@ -16,16 +16,6 @@
     console.error("[games.js]", ...args);
   }
 
-  const FIREBASE_CONFIG = {
-    apiKey: "AIzaSyB1OXqvU6bi9cp-aPs6AGNnCaTGwHtkuUs",
-    authDomain: "therrweb.firebaseapp.com",
-    projectId: "therrweb",
-    storageBucket: "therrweb",
-    messagingSenderId: "77162554401",
-    appId: "1:77162554401:web:4462bfcbbee40167b9af60",
-    measurementId: "G-WC9WXR0CY5"
-  };
-
   const GAME_CATALOG = {
     "/games/2048/": {
       name: "2048",
@@ -51,15 +41,11 @@
     '<link rel="apple-touch-startup-image" href="/logos/RRlogo12.png">'
   ];
 
-  const PRE_AUTH_SCRIPT_TAGS = [
+  const RR_SCRIPT_TAGS = [
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>',
-    '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>'
-  ];
-
-  const POST_AUTH_SCRIPT_TAGS = [
+    '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>',
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>',
     '<script defer src="https://cloud.umami.is/script.js" data-website-id="f493113c-eb84-4958-809a-c84a5c898bf5"></script>',
-    '<script type="text/javascript" src="/script.js"></script>',
     '<script src="/rtouch.js"></script>'
   ];
 
@@ -94,116 +80,6 @@
     }
     parent.appendChild(el);
     return el;
-  }
-
-  function initFirebaseApp() {
-    if (!window.firebase) {
-      warn("firebase global not available yet");
-      return false;
-    }
-
-    if (firebase.apps && firebase.apps.length) {
-      log("firebase app already initialized");
-      return true;
-    }
-
-    try {
-      firebase.initializeApp(FIREBASE_CONFIG);
-      log("firebase app initialized");
-      return true;
-    } catch (e) {
-      err("firebase initializeApp failed:", e);
-      return false;
-    }
-  }
-
-  async function waitForAuthUser(timeoutMs = 6000) {
-    if (!window.firebase || !firebase.auth) {
-      warn("firebase auth not available yet");
-      return null;
-    }
-
-    return await new Promise(resolve => {
-      let done = false;
-
-      const finish = (user) => {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        try {
-          unsubscribe();
-        } catch (_) {}
-        resolve(user || null);
-      };
-
-      const auth = firebase.auth();
-
-      const unsubscribe = auth.onAuthStateChanged(user => {
-        log("auth state changed:", user ? (user.email || user.uid) : "no user");
-        finish(user);
-      });
-
-      const timer = setTimeout(() => {
-        warn("auth wait timed out");
-        finish(auth.currentUser || null);
-      }, timeoutMs);
-    });
-  }
-
-  async function injectScriptsSequentially(htmlList, label) {
-    log(`injecting ${label} scripts...`);
-
-    for (let i = 0; i < htmlList.length; i++) {
-      const html = htmlList[i];
-      const temp = document.createElement("div");
-      temp.innerHTML = html.trim();
-      const original = temp.firstElementChild;
-
-      if (!original || original.tagName.toLowerCase() !== "script") {
-        warn(`${label} item #${i + 1} is not a script tag`, html);
-        continue;
-      }
-
-      const src = original.getAttribute("src");
-      const exists = src
-        ? Array.from(document.scripts).some(s => {
-            try {
-              return new URL(s.src).href === new URL(src, document.baseURI).href;
-            } catch {
-              return false;
-            }
-          })
-        : false;
-
-      if (exists) {
-        log(`${label} script already exists, skipping:`, src);
-        continue;
-      }
-
-      await new Promise(resolve => {
-        const script = document.createElement("script");
-        for (const attr of original.attributes) {
-          script.setAttribute(attr.name, attr.value);
-        }
-
-        script.addEventListener("load", () => {
-          log(`loaded ${label} script:`, src || "[inline script]");
-          resolve();
-        });
-
-        script.addEventListener("error", (e) => {
-          err(`failed ${label} script:`, src || "[inline script]", e);
-          resolve();
-        });
-
-        document.body.appendChild(script);
-        log(`appended ${label} script:`, src || "[inline script]");
-      });
-    }
-  }
-
-  async function injectPreAuthScripts() {
-    await injectScriptsSequentially(PRE_AUTH_SCRIPT_TAGS, "pre-auth");
   }
 
   function injectHeadTags() {
@@ -277,6 +153,115 @@
     log("head tag injection complete");
   }
 
+  function injectScriptTagFromHTML(html, index) {
+    const temp = document.createElement("div");
+    temp.innerHTML = html.trim();
+    const original = temp.firstElementChild;
+
+    if (!original || original.tagName.toLowerCase() !== "script") {
+      warn(`tag #${index} is not a script tag`, html);
+      return Promise.resolve();
+    }
+
+    const src = original.getAttribute("src");
+    const exists = src
+      ? Array.from(document.scripts).some(s => {
+          try {
+            return new URL(s.src).href === new URL(src, document.baseURI).href;
+          } catch {
+            return false;
+          }
+        })
+      : false;
+
+    if (exists) {
+      log(`script already exists, skipping #${index}:`, src);
+      return Promise.resolve();
+    }
+
+    const script = document.createElement("script");
+    for (const attr of original.attributes) {
+      script.setAttribute(attr.name, attr.value);
+    }
+
+    return new Promise(resolve => {
+      script.addEventListener("load", () => {
+        log(`loaded script #${index}:`, src || "[inline script]");
+        resolve();
+      });
+
+      script.addEventListener("error", (e) => {
+        err(`failed script #${index}:`, src || "[inline script]", e);
+        resolve();
+      });
+
+      document.body.appendChild(script);
+      log(`appended script #${index}:`, src || "[inline script]");
+    });
+  }
+
+  function getRTouchScriptSrc(mode) {
+    const clean = String(mode || "").trim().toLowerCase();
+    log("rTouchMode raw:", mode, "clean:", clean);
+
+    if (!clean) return null;
+
+    if (clean === "left-right" || clean === "d-pad" || clean === "left-right-up") {
+      return `/rtouch/${clean}.js`;
+    }
+
+    warn("unknown rTouchMode:", clean);
+    return null;
+  }
+
+  async function injectScripts(game) {
+    log("injecting shared scripts...");
+    log("before injection, scripts on page:", document.scripts.length);
+
+    for (let i = 0; i < RR_SCRIPT_TAGS.length; i++) {
+      await injectScriptTagFromHTML(RR_SCRIPT_TAGS[i], i + 1);
+    }
+
+    const rTouchSrc = getRTouchScriptSrc(game && game.rTouchMode);
+    log("resolved rtouch src:", rTouchSrc);
+
+    if (rTouchSrc) {
+      const exists = Array.from(document.scripts).some(s => {
+        try {
+          return new URL(s.src).href === new URL(rTouchSrc, document.baseURI).href;
+        } catch {
+          return false;
+        }
+      });
+
+      log("rtouch already exists?:", exists);
+
+      if (!exists) {
+        await new Promise(resolve => {
+          const s = document.createElement("script");
+          s.src = rTouchSrc;
+          s.async = false;
+
+          s.addEventListener("load", () => {
+            log("loaded per-game rtouch script:", rTouchSrc);
+            resolve();
+          });
+          s.addEventListener("error", (e) => {
+            err("failed per-game rtouch script:", rTouchSrc, e);
+            resolve();
+          });
+
+          document.body.appendChild(s);
+          log("appended per-game rtouch script:", rTouchSrc);
+        });
+      }
+    } else {
+      log("no per-game rtouch script needed");
+    }
+
+    log("after injection, scripts on page:", document.scripts.length);
+  }
+
   function updateHeadForGame(game) {
     if (!game) return;
 
@@ -300,66 +285,6 @@
     log("keywords set to:", keywordsMeta.content);
   }
 
-  function getRTouchScriptSrc(mode) {
-    const clean = String(mode || "").trim().toLowerCase();
-    log("rtouch mode raw:", mode, "clean:", clean);
-
-    if (!clean) return null;
-
-    if (clean === "left-right" || clean === "d-pad" || clean === "left-right-up") {
-      return `/rtouch/${clean}.js`;
-    }
-
-    warn("unknown rTouchMode:", clean);
-    return null;
-  }
-
-  async function injectPostAuthScripts(game) {
-    await injectScriptsSequentially(POST_AUTH_SCRIPT_TAGS, "post-auth");
-
-    const rTouchSrc = getRTouchScriptSrc(game && game.rTouchMode);
-    log("resolved rtouch script src:", rTouchSrc);
-
-    if (!rTouchSrc) {
-      log("no per-game rtouch script needed");
-      return;
-    }
-
-    const exists = Array.from(document.scripts).some(s => {
-      try {
-        return new URL(s.src).href === new URL(rTouchSrc, document.baseURI).href;
-      } catch {
-        return false;
-      }
-    });
-
-    log("rtouch script exists already?:", exists);
-
-    if (exists) {
-      log("per-game rtouch script already exists, skipping:", rTouchSrc);
-      return;
-    }
-
-    await new Promise(resolve => {
-      const s = document.createElement("script");
-      s.src = rTouchSrc;
-      s.async = false;
-
-      s.addEventListener("load", () => {
-        log("loaded per-game rtouch script:", rTouchSrc);
-        resolve();
-      });
-
-      s.addEventListener("error", (e) => {
-        err("failed per-game rtouch script:", rTouchSrc, e);
-        resolve();
-      });
-
-      document.body.appendChild(s);
-      log("appended per-game rtouch script:", rTouchSrc);
-    });
-  }
-
   async function init() {
     log("init started");
     log("document.readyState =", document.readyState);
@@ -372,28 +297,7 @@
 
     injectHeadTags();
     updateHeadForGame(game);
-
-    if (!initFirebaseApp()) {
-      err("firebase could not be initialized");
-      return;
-    }
-
-    await injectPreAuthScripts();
-
-    const user = await waitForAuthUser(6000);
-    log("auth check result:", user ? (user.email || user.uid) : "no user");
-
-    if (!user) {
-      const target = window.location.pathname + window.location.search + window.location.hash;
-      const loginUrl = "/settings/login.html?redirect=" + encodeURIComponent(target);
-      warn("no signed-in user, redirecting to login:", loginUrl);
-      window.location.replace(loginUrl);
-      return;
-    }
-
-    log("signed in user allowed:", user.email || user.uid);
-
-    await injectPostAuthScripts(game);
+    await injectScripts(game);
 
     log("init finished successfully");
   }
