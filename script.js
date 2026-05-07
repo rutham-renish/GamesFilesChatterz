@@ -8,6 +8,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   window.__rrAccountProfilesLoaded = true;
 
+  window.addEventListener("error", (e) => {
+    console.error("[RR Profiles] window error:", e.message, e.error && e.error.stack ? e.error.stack : e.error);
+  });
+
+  window.addEventListener("unhandledrejection", (e) => {
+    console.error("[RR Profiles] unhandled rejection:", e.reason && e.reason.stack ? e.reason.stack : e.reason);
+  });
+
   const firebaseConfig = {
     apiKey: "AIzaSyB1OXqvU6bi9cp-aPs6AGNnCaTGwHtkuUs",
     authDomain: "therrweb.firebaseapp.com",
@@ -1011,9 +1019,6 @@ document.addEventListener("DOMContentLoaded", () => {
             try { await migrateProfileDocToVerifiedIfNeeded(cur); } catch (e) { rrWarn("migrate after verify failed", e); }
             try { await syncProfileDocForUser(cur); } catch (e) { rrWarn("sync after verify failed", e); }
             try { await rrRefreshProfileFromCloudIfChanged(cur); } catch (e) { rrWarn("profile refresh after verify failed", e); }
-            if (window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
-              try { await window.RRPlay.syncFromCloudIfChanged(cur); } catch (e) { rrWarn("play sync after verify failed", e); }
-            }
 
             if (evStatus) evStatus.textContent = "Verified — redirecting...";
             sessionStorage.removeItem("rr_just_signed_up");
@@ -1046,6 +1051,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     async function handleSignedIn(user) {
+      rrDbg("handleSignedIn start", {
+        uid: user && user.uid,
+        email: user && user.email,
+        verified: user && user.emailVerified,
+        path: currentPath
+      });
+
       try {
         if (userFullNameSpan) userFullNameSpan.textContent = user.displayName || "";
 
@@ -1061,10 +1073,14 @@ document.addEventListener("DOMContentLoaded", () => {
         if (userEmailSpan) userEmailSpan.textContent = user.email || "";
         if (userUidSpan) userUidSpan.textContent = user.uid || "";
 
+        rrDbg("step 1: syncProfileDocForUser");
         await syncProfileDocForUser(user, user.email);
+
+        rrDbg("step 2: rrRefreshProfileFromCloudIfChanged");
         await rrRefreshProfileFromCloudIfChanged(user);
 
-        if (window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
+        rrDbg("step 3: optional play sync skipped on settings pages");
+        if (currentPath.startsWith("/games/") && window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
           await window.RRPlay.syncFromCloudIfChanged(user).catch(e => rrWarn("RRPlay sync failed:", e));
         }
 
@@ -1075,6 +1091,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       } catch (e) {
         rrErr("handleSignedIn error:", e);
+        rrErr("handleSignedIn stack:", e && e.stack ? e.stack : "(no stack)");
         handleSignedOut();
       }
     }
@@ -1364,6 +1381,7 @@ document.addEventListener("DOMContentLoaded", () => {
         await unifiedAuthHandler(u);
       } catch (e) {
         rrErr("unifiedAuthHandler error:", e);
+        rrErr("unifiedAuthHandler stack:", e && e.stack ? e.stack : "(no stack)");
         handleSignedOut();
       }
     });
@@ -1450,10 +1468,6 @@ document.addEventListener("DOMContentLoaded", () => {
             await migrateProfileDocToVerifiedIfNeeded(user).catch(e => rrWarn("migrateProfileDocToVerifiedIfNeeded signIn", e));
             await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser signIn", e));
             await rrRefreshProfileFromCloudIfChanged(user).catch(e => rrWarn("rrRefreshProfileFromCloudIfChanged signIn", e));
-
-            if (window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
-              await window.RRPlay.syncFromCloudIfChanged(user).catch(e => rrWarn("RRPlay sync failed:", e));
-            }
 
             rrVerificationPending = false;
 
