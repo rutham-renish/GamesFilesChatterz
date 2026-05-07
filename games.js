@@ -185,7 +185,7 @@
       rTouchMode: "left-right",
       interface: "keyboard"
     },
-    "/games/minecraft/": {
+    "/games/minecraft/demo/": {
       name: "Minecraft",
       description: "Explore, build, and survive in an infinite blocky world.",
       tags: ["sandbox", "survival", "adventure"],
