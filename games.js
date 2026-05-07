@@ -725,7 +725,7 @@
       search = document.createElement("input");
       search.id = "rr-library-search";
       search.type = "search";
-      search.placeholder = "Search games...";
+      search.placeholder = "Search games, tags and categories...";
       search.autocomplete = "off";
       search.spellcheck = false;
       search.style.width = "min(520px, 92%)";
