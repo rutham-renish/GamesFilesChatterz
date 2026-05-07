@@ -577,92 +577,25 @@
     return null;
   }
 
-  async function injectScripts(game) {
-    log("injecting shared scripts...");
-    log("before injection, scripts on page:", document.scripts.length);
+  function matchesQuery(game, query) {
+    const q = String(query || "").trim().toLowerCase();
+    if (!q) return true;
 
-    for (let i = 0; i < RR_SCRIPT_TAGS.length; i++) {
-      await injectScriptTagFromHTML(RR_SCRIPT_TAGS[i], i + 1);
-    }
+    const name = String(game.name || "").toLowerCase();
+    const tags = Array.isArray(game.tags) ? game.tags.join(" ").toLowerCase() : "";
+    const desc = String(game.description || "").toLowerCase();
 
-    const rTouchSrc = getRTouchScriptSrc(game && game.rTouchMode);
-    log("resolved rtouch src:", rTouchSrc);
+    return name.includes(q) || tags.includes(q) || desc.includes(q);
+  }
 
-    if (rTouchSrc) {
-      const exists = Array.from(document.scripts).some(s => {
-        try {
-          return new URL(s.src).href === new URL(rTouchSrc, document.baseURI).href;
-        } catch {
-          return false;
-        }
+  function getAllGamesSorted() {
+    const list = Object.entries(GAME_CATALOG).sort((a, b) => {
+      return String(a[1].name || "").localeCompare(String(b[1].name || ""), undefined, {
+        sensitivity: "base"
       });
-
-      log("rtouch already exists?:", exists);
-
-      if (!exists) {
-        await new Promise(resolve => {
-          const s = document.createElement("script");
-          s.src = rTouchSrc;
-          s.async = false;
-
-          s.addEventListener("load", () => {
-            log("loaded per-game rtouch script:", rTouchSrc);
-            resolve();
-          });
-
-          s.addEventListener("error", e => {
-            err("failed per-game rtouch script:", rTouchSrc, e);
-            resolve();
-          });
-
-          document.body.appendChild(s);
-          log("appended per-game rtouch script:", rTouchSrc);
-        });
-      }
-    } else {
-      log("no per-game rtouch script needed");
-    }
-
-    log("after injection, scripts on page:", document.scripts.length);
-  }
-
-  function updateHeadForGame(game) {
-    if (!game) return;
-
-    log("updating page-specific head fields for:", game.name);
-
-    document.title = game.name;
-
-    const descriptionMeta = ensureMeta("description");
-    descriptionMeta.content = game.description;
-
-    const keywordsMeta = ensureMeta("keywords");
-    const gameKeywords = [
-      ...SITE_KEYWORDS,
-      game.name.toLowerCase(),
-      ...(Array.isArray(game.tags) ? game.tags.map(t => String(t).toLowerCase()) : [])
-    ];
-    keywordsMeta.content = [...new Set(gameKeywords)].join(", ");
-
-    log("title set to:", document.title);
-    log("description set to:", descriptionMeta.content);
-    log("keywords set to:", keywordsMeta.content);
-  }
-
-  function getPlayStateSnapshot() {
-    try {
-      if (window.RRPlay && typeof window.RRPlay.getState === "function") {
-        return window.RRPlay.getState() || {};
-      }
-    } catch (e) {
-      warn("RRPlay getState failed:", e);
-    }
-
-    try {
-      return JSON.parse(localStorage.getItem("rr_play_state_v3") || "{}") || {};
-    } catch {
-      return {};
-    }
+    });
+    console.log("[LIBRARY]", "sorted games count:", list.length);
+    return list;
   }
 
   function createGameCard(path, game) {
@@ -687,24 +620,104 @@
     return card;
   }
 
+  function getPlayStateSnapshot() {
+    try {
+      if (window.RRPlay && typeof window.RRPlay.getState === "function") {
+        return window.RRPlay.getState() || {};
+      }
+    } catch (e) {
+      warn("RRPlay getState failed:", e);
+    }
+
+    try {
+      return JSON.parse(localStorage.getItem("rr_play_state_v4") || "{}") || {};
+    } catch {
+      return {};
+    }
+  }
+
+  function stripLogPrefix(entry) {
+    return String(entry || "").replace(/^\[[^\]]+\]\s*/, "").trim();
+  }
+
+  function getRecentGamesForHomepage() {
+    const state = getPlayStateSnapshot();
+    const logs = Array.isArray(state.logs) ? state.logs : [];
+    const byName = new Map();
+
+    for (const [path, game] of Object.entries(GAME_CATALOG)) {
+      if (game && game.name) {
+        byName.set(String(game.name).toLowerCase(), { path, game });
+      }
+    }
+
+    const recent = [];
+    const seenPaths = new Set();
+
+    for (const entry of logs) {
+      const gameName = stripLogPrefix(entry).toLowerCase();
+      const found = byName.get(gameName);
+      if (!found) continue;
+      if (seenPaths.has(found.path)) continue;
+      seenPaths.add(found.path);
+      recent.push(found);
+      if (recent.length >= 12) break;
+    }
+
+    return recent;
+  }
+
+  function clearElement(el) {
+    if (el) el.innerHTML = "";
+  }
+
+  function createRowSection(titleText, items, emptyText) {
+    const section = document.createElement("section");
+    section.className = "rr-home-row";
+
+    const title = document.createElement("h2");
+    title.textContent = titleText;
+    section.appendChild(title);
+
+    const track = document.createElement("div");
+    track.className = "rr-home-row-track";
+
+    if (!items.length) {
+      const empty = document.createElement("p");
+      empty.textContent = emptyText || "Nothing here yet.";
+      track.appendChild(empty);
+    } else {
+      const frag = document.createDocumentFragment();
+      for (const item of items) {
+        frag.appendChild(item);
+      }
+      track.appendChild(frag);
+    }
+
+    section.appendChild(track);
+    return section;
+  }
+
   function renderMainView() {
     const main = document.getElementById("rr-main-view");
     if (!main) return;
 
-    main.innerHTML = "";
+    clearElement(main);
 
-    const empty = document.createElement("div");
-    empty.style.padding = "18px 8px";
-    empty.style.width = "100%";
+    const latestItems = Object.entries(GAME_CATALOG)
+      .filter(([, game]) => Array.isArray(game.tags) && game.tags.includes("Latest"))
+      .sort((a, b) => String(a[1].name || "").localeCompare(String(b[1].name || ""), undefined, { sensitivity: "base" }))
+      .map(([path, game]) => createGameCard(path, game));
 
-    const text = document.createElement("p");
-    text.textContent = "Rows will appear here.";
-    text.style.color = "#dedede";
-    text.style.margin = "0";
-    empty.appendChild(text);
+    const recentEntries = getRecentGamesForHomepage().map(({ path, game }) => createGameCard(path, game));
 
-    main.appendChild(empty);
-    log("rendered empty main view");
+    main.appendChild(createRowSection("Latest Games", latestItems, "No Latest games marked yet."));
+    main.appendChild(createRowSection("Recently Played", recentEntries, "Play a game to see it here."));
+
+    log("rendered main view", {
+      latest: latestItems.length,
+      recent: recentEntries.length
+    });
   }
 
   function ensureHomepageShell() {
@@ -964,39 +977,130 @@
     console.log("[LIBRARY]", "homepage init finished");
   }
 
-  function rrFormatStamp(date = new Date()) {
+  function rrGameLogStamp(date = new Date()) {
     const pad = (n) => String(n).padStart(2, "0");
-    const hh = pad(date.getHours());
-    const mm = pad(date.getMinutes());
-    const ss = pad(date.getSeconds());
-    const dd = pad(date.getDate());
-    const mo = pad(date.getMonth() + 1);
-    const yyyy = date.getFullYear();
-    return `[${hh}.${mm}.${ss} ${dd}.${mo}.${yyyy}]`;
+    return `[${pad(date.getHours())}.${pad(date.getMinutes())}.${pad(date.getSeconds())} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}]`;
   }
 
   function rrSafeLoadPlayState() {
     try {
       return (window.RRPlay && typeof window.RRPlay.getState === "function")
         ? window.RRPlay.getState()
-        : JSON.parse(localStorage.getItem("rr_play_state_v3") || "{}");
+        : JSON.parse(localStorage.getItem("rr_play_state_v4") || "{}");
     } catch {
       return {};
     }
   }
 
-  function rrGameHasStarted(game) {
+  function rrRegisterGamePlay(game) {
     if (!game) return;
-    if (window.RRPlay && typeof window.RRPlay.startGame === "function") {
-      window.RRPlay.startGame({
-        path: normalizePath(window.location.pathname),
-        name: game.name,
-        tags: Array.isArray(game.tags) ? game.tags : [],
-        interface: game.interface || "",
-        rTouchMode: game.rTouchMode || null
-      });
-      log("play session started for:", game.name);
+
+    const startTracking = () => {
+      if (window.RRPlay && typeof window.RRPlay.startGame === "function") {
+        window.RRPlay.startGame({
+          path: normalizePath(window.location.pathname),
+          name: game.name,
+          interface: game.interface || "",
+          rTouchMode: game.rTouchMode || null
+        });
+        log("play session started for:", game.name);
+
+        if (window.RRPlay && typeof window.RRPlay.flush === "function") {
+          window.RRPlay.flush(true).catch(e => warn("play flush failed:", e));
+        }
+        return true;
+      }
+      return false;
+    };
+
+    if (startTracking()) return;
+
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries++;
+      if (startTracking() || tries >= 30) {
+        clearInterval(timer);
+        if (tries >= 30) warn("RRPlay was not ready in time for:", game.name);
+      }
+    }, 100);
+  }
+
+  async function injectScripts(game) {
+    log("injecting shared scripts...");
+    log("before injection, scripts on page:", document.scripts.length);
+
+    for (let i = 0; i < RR_SCRIPT_TAGS.length; i++) {
+      await injectScriptTagFromHTML(RR_SCRIPT_TAGS[i], i + 1);
     }
+
+    const rTouchSrc = getRTouchScriptSrc(game && game.rTouchMode);
+    log("resolved rtouch src:", rTouchSrc);
+
+    if (rTouchSrc) {
+      const exists = Array.from(document.scripts).some(s => {
+        try {
+          return new URL(s.src).href === new URL(rTouchSrc, document.baseURI).href;
+        } catch {
+          return false;
+        }
+      });
+
+      log("rtouch already exists?:", exists);
+
+      if (!exists) {
+        await new Promise(resolve => {
+          const s = document.createElement("script");
+          s.src = rTouchSrc;
+          s.async = false;
+
+          s.addEventListener("load", () => {
+            log("loaded per-game rtouch script:", rTouchSrc);
+            resolve();
+          });
+
+          s.addEventListener("error", e => {
+            err("failed per-game rtouch script:", rTouchSrc, e);
+            resolve();
+          });
+
+          document.body.appendChild(s);
+          log("appended per-game rtouch script:", rTouchSrc);
+        });
+      }
+    } else {
+      log("no per-game rtouch script needed");
+    }
+
+    log("after injection, scripts on page:", document.scripts.length);
+  }
+
+  function updateHeadForGame(game) {
+    if (!game) return;
+
+    log("updating page-specific head fields for:", game.name);
+
+    document.title = game.name;
+
+    const descriptionMeta = ensureMeta("description");
+    descriptionMeta.content = game.description;
+
+    const keywordsMeta = ensureMeta("keywords");
+    const gameKeywords = [
+      ...SITE_KEYWORDS,
+      game.name.toLowerCase(),
+      ...(Array.isArray(game.tags) ? game.tags.map(t => String(t).toLowerCase()) : [])
+    ];
+    keywordsMeta.content = [...new Set(gameKeywords)].join(", ");
+
+    log("title set to:", document.title);
+    log("description set to:", descriptionMeta.content);
+    log("keywords set to:", keywordsMeta.content);
+  }
+
+  function renderMainViewIfReady() {
+    const mainView = document.getElementById("rr-main-view");
+    if (!mainView) return;
+    renderMainView();
   }
 
   async function initGamePage() {
@@ -1009,7 +1113,7 @@
     injectHeadTags();
     updateHeadForGame(game);
     await injectScripts(game);
-    rrGameHasStarted(game);
+    rrRegisterGamePlay(game);
 
     log("game page init finished successfully");
   }
@@ -1036,26 +1140,5 @@
     });
   } else {
     init().catch(e => err("init failed:", e));
-  }
-
-  function matchesQuery(game, query) {
-    const q = String(query || "").trim().toLowerCase();
-    if (!q) return true;
-
-    const name = String(game.name || "").toLowerCase();
-    const tags = Array.isArray(game.tags) ? game.tags.join(" ").toLowerCase() : "";
-    const desc = String(game.description || "").toLowerCase();
-
-    return name.includes(q) || tags.includes(q) || desc.includes(q);
-  }
-
-  function getAllGamesSorted() {
-    const list = Object.entries(GAME_CATALOG).sort((a, b) => {
-      return String(a[1].name || "").localeCompare(String(b[1].name || ""), undefined, {
-        sensitivity: "base"
-      });
-    });
-    console.log("[LIBRARY]", "sorted games count:", list.length);
-    return list;
   }
 })();
