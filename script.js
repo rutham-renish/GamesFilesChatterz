@@ -381,12 +381,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (prefGenderSelect) prefGenderSelect.value = clean.gender;
 
-      const tagPicker = document.getElementById("rr-tag-picker");
-      if (tagPicker) {
-        tagPicker.querySelectorAll('input[type="checkbox"][data-rr-tag-value]').forEach(cb => {
-          cb.checked = clean.favoriteTags.includes(cb.dataset.rrTagValue);
-        });
-      } else if (prefTagsHost) {
+      if (prefTagsHost) {
         prefTagsHost.value = clean.favoriteTags.join(", ");
       }
 
@@ -397,78 +392,18 @@ document.addEventListener("DOMContentLoaded", () => {
     function rrRenderTagPicker() {
       if (!prefTagsHost) return null;
 
-      let host = document.getElementById("rr-tag-picker");
-      if (host) return host;
-
-      const allTags = Array.isArray(window.RRAllTags) ? window.RRAllTags : [];
-      if (!allTags.length) {
-        rrWarn("No tags found. Keeping textarea fallback.");
-        prefTagsHost.style.display = "block";
-        return null;
-      }
-
-      prefTagsHost.style.display = "none";
-
-      host = document.createElement("div");
-      host.id = "rr-tag-picker";
-      host.style.display = "grid";
-      host.style.gridTemplateColumns = "repeat(auto-fit, minmax(140px, 1fr))";
-      host.style.gap = "8px";
-      host.style.marginTop = "10px";
-      host.style.maxHeight = "260px";
-      host.style.overflow = "auto";
-      host.style.padding = "8px";
-      host.style.border = "1px solid #333";
-      host.style.borderRadius = "8px";
-      host.style.background = "#1f1f1f";
-      host.style.color = "#dedede";
-
-      const title = document.createElement("div");
-      title.style.gridColumn = "1 / -1";
-      title.style.fontWeight = "bold";
-      title.textContent = "Choose your favourite tags";
-      host.appendChild(title);
-
-      for (const tag of allTags) {
-        const label = document.createElement("label");
-        label.style.display = "flex";
-        label.style.alignItems = "center";
-        label.style.gap = "8px";
-        label.style.cursor = "pointer";
-        label.style.userSelect = "none";
-
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.value = tag;
-        cb.dataset.rrTagValue = tag;
-
-        const span = document.createElement("span");
-        span.textContent = tag;
-
-        label.appendChild(cb);
-        label.appendChild(span);
-        host.appendChild(label);
-      }
-
-      prefTagsHost.parentNode.insertBefore(host, prefTagsHost);
-      return host;
+      prefTagsHost.style.display = "block";
+      return prefTagsHost;
     }
 
     function rrGetPrefsFromUI() {
       const gender = rrCleanGender(prefGenderSelect ? prefGenderSelect.value : "unspecified");
-      const tagPicker = document.getElementById("rr-tag-picker");
-
-      let favoriteTags = [];
-      if (tagPicker) {
-        favoriteTags = Array.from(
-          tagPicker.querySelectorAll('input[type="checkbox"][data-rr-tag-value]:checked')
-        ).map(cb => cb.dataset.rrTagValue);
-      } else if (prefTagsHost) {
-        favoriteTags = String(prefTagsHost.value || "")
-          .split(/[\n,]/g)
-          .map(s => s.trim())
-          .filter(Boolean);
-      }
+      const favoriteTags = prefTagsHost
+        ? String(prefTagsHost.value || "")
+            .split(/[\n,]/g)
+            .map(s => s.trim())
+            .filter(Boolean)
+        : [];
 
       const clean = {
         gender,
@@ -562,402 +497,6 @@ document.addEventListener("DOMContentLoaded", () => {
       return nextState;
     }
 
-    // play state helpers stay here too
-    const RR_PLAY_STORAGE_KEY = "rr_play_state";
-    const RR_PLAY_SIGNATURE_KEY = "rr_play_signature";
-    let rrPlayFlushTimer = null;
-    let rrPlayFlushBusy = false;
-
-    function rrPlayDbg(...args) {
-      console.log("[PLAY]", ...args);
-    }
-
-    function rrPlayWarn(...args) {
-      console.warn("[PLAY]", ...args);
-    }
-
-    function rrSafeJsonParse(raw, fallback) {
-      try {
-        return raw ? JSON.parse(raw) : fallback;
-      } catch {
-        return fallback;
-      }
-    }
-
-    function rrStamp(date = new Date()) {
-      const pad = (n) => String(n).padStart(2, "0");
-      return `[${pad(date.getHours())}.${pad(date.getMinutes())}.${pad(date.getSeconds())} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}]`;
-    }
-
-    function rrNormalizeLogEntry(entry) {
-      if (entry && typeof entry === "object") {
-        const stamp = String(entry.stamp || "").trim();
-        const game = String(entry.game || entry.name || "").trim();
-        const path = String(entry.path || "").trim();
-        const text = String(entry.text || `${stamp} ${game}`).trim();
-        return { stamp, game, path, text };
-      }
-
-      const raw = String(entry || "").trim();
-      const match = raw.match(/^\[([^\]]+)\]\s*(.*)$/);
-      const stamp = match ? `[${match[1]}]` : "";
-      const game = (match ? match[2] : raw).trim();
-      return { stamp, game, path: "", text: raw };
-    }
-
-    function rrNormalizePlayState(raw) {
-      const src = raw && typeof raw === "object" ? raw : {};
-      return {
-        activeSession: src.activeSession && typeof src.activeSession === "object" ? src.activeSession : null,
-        logs: Array.isArray(src.logs) ? src.logs.map(rrNormalizeLogEntry).slice(0, 100) : [],
-        totalPlays: Number(src.totalPlays || 0),
-        gameStats: src.gameStats && typeof src.gameStats === "object" ? src.gameStats : {},
-        mostPlayedGame: src.mostPlayedGame || null,
-        pendingEvents: Array.isArray(src.pendingEvents) ? src.pendingEvents : []
-      };
-    }
-
-    function rrLoadPlayState() {
-      return rrNormalizePlayState(rrSafeJsonParse(localStorage.getItem(RR_PLAY_STORAGE_KEY), null));
-    }
-
-    function rrSavePlayState(state) {
-      const clean = rrNormalizePlayState(state);
-      clean.logs = clean.logs.slice(0, 100);
-      localStorage.setItem(RR_PLAY_STORAGE_KEY, JSON.stringify(clean));
-      rrPlayDbg("saved local play state", {
-        totalPlays: clean.totalPlays,
-        logs: clean.logs.length,
-        pendingEvents: clean.pendingEvents.length
-      });
-      return clean;
-    }
-
-    function rrPlayComputeTopEntry(map) {
-      let best = null;
-      for (const value of Object.values(map || {})) {
-        if (!value) continue;
-        if (!best || Number(value.totalPlayMs || 0) > Number(best.totalPlayMs || 0)) {
-          best = value;
-        }
-      }
-      return best;
-    }
-
-    function rrPlayUpdateTopStats(state) {
-      state.mostPlayedGame = rrPlayComputeTopEntry(state.gameStats);
-    }
-
-    function rrPlayCreateSessionId() {
-      if (window.crypto && typeof window.crypto.randomUUID === "function") {
-        return window.crypto.randomUUID();
-      }
-      return `rr_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-    }
-
-    function rrPlayScheduleFlush() {
-      if (rrPlayFlushTimer) clearTimeout(rrPlayFlushTimer);
-      rrPlayFlushTimer = setTimeout(() => {
-        rrPlayFlushTimer = null;
-        rrPlayFlushToCloud(false).catch(e => rrPlayWarn("flush failed:", e));
-      }, 7000);
-    }
-
-    function rrPlayQueueEvent(evt) {
-      const state = rrLoadPlayState();
-      state.pendingEvents.push({
-        ...evt,
-        queuedAt: Date.now()
-      });
-      rrSavePlayState(state);
-      rrPlayScheduleFlush();
-    }
-
-    function rrPlayFinalizeActiveSession(reason = "switch") {
-      const state = rrLoadPlayState();
-      const active = state.activeSession;
-
-      if (!active) return null;
-
-      const endedAt = Date.now();
-      state.activeSession = null;
-      state.pendingEvents.push({
-        type: "close",
-        sessionId: active.sessionId,
-        path: active.path,
-        name: active.name,
-        openedAt: active.startedAt,
-        closedAt: endedAt,
-        reason
-      });
-
-      rrPlayUpdateTopStats(state);
-      rrSavePlayState(state);
-      rrPlayScheduleFlush();
-      return true;
-    }
-
-    function rrPlayStartGameSession(gameMeta) {
-      const meta = gameMeta && typeof gameMeta === "object" ? gameMeta : {};
-      const path = String(meta.path || "").trim();
-      const name = String(meta.name || path || "Unknown").trim();
-      const startedAt = Date.now();
-      const sessionId = rrPlayCreateSessionId();
-
-      if (!path) {
-        rrPlayWarn("startGameSession called without path");
-        return null;
-      }
-
-      rrPlayFinalizeActiveSession("new-game");
-
-      const state = rrLoadPlayState();
-      state.totalPlays += 1;
-      state.activeSession = {
-        sessionId,
-        path,
-        name,
-        startedAt,
-        interface: String(meta.interface || ""),
-        rTouchMode: meta.rTouchMode || null
-      };
-
-      state.logs.unshift({
-        stamp: rrStamp(new Date(startedAt)),
-        game: name,
-        path,
-        text: `${rrStamp(new Date(startedAt))} ${name}`
-      });
-      state.logs = state.logs.slice(0, 100);
-
-      if (!state.gameStats[path]) {
-        state.gameStats[path] = {
-          path,
-          name,
-          plays: 0,
-          totalPlayMs: 0,
-          lastPlayedAt: 0
-        };
-      }
-      state.gameStats[path].plays = Number(state.gameStats[path].plays || 0) + 1;
-      state.gameStats[path].lastPlayedAt = startedAt;
-      state.gameStats[path].name = name;
-
-      rrPlayUpdateTopStats(state);
-      rrSavePlayState(state);
-
-      rrPlayQueueEvent({
-        type: "open",
-        sessionId,
-        path,
-        name,
-        openedAt: startedAt,
-        stamp: rrStamp(new Date(startedAt)),
-        interface: String(meta.interface || ""),
-        rTouchMode: meta.rTouchMode || null
-      });
-
-      rrPlayDbg("started session", { path, name, sessionId });
-      return sessionId;
-    }
-
-    function rrPlayComputeCloudSignature(playData) {
-      const p = rrNormalizePlayState(playData);
-      const summary = {
-        totalPlays: p.totalPlays,
-        logs: p.logs.map(x => ({ stamp: x.stamp, game: x.game, path: x.path, text: x.text })),
-        mostPlayedGame: p.mostPlayedGame ? {
-          path: p.mostPlayedGame.path,
-          plays: p.mostPlayedGame.plays
-        } : null
-      };
-      return JSON.stringify(summary);
-    }
-
-    async function rrPlayFlushToCloud(force = false) {
-      if (rrPlayFlushBusy) return false;
-
-      const user = firebase.auth().currentUser;
-      if (!user) return false;
-
-      const state = rrLoadPlayState();
-      if (!force && (!state.pendingEvents || !state.pendingEvents.length)) return false;
-
-      rrPlayFlushBusy = true;
-      try {
-        const email = getEmailForProfile(user);
-        if (!email) return false;
-
-        const docId = profileDocIdForEmail(email, !!user.emailVerified);
-        const playPayload = {
-          activeSession: null,
-          logs: state.logs,
-          totalPlays: state.totalPlays,
-          gameStats: state.gameStats,
-          mostPlayedGame: state.mostPlayedGame
-        };
-
-        await db.collection("Profiles").doc(docId).set({
-          play: playPayload,
-          playUpdatedAt: firebase.firestore.Timestamp.now()
-        }, { merge: true });
-
-        state.pendingEvents = [];
-        rrSavePlayState(state);
-        localStorage.setItem(RR_PLAY_SIGNATURE_KEY, rrPlayComputeCloudSignature(playPayload));
-
-        rrPlayDbg("flushed play state to cloud", { docId, logs: state.logs.length });
-        return true;
-      } catch (e) {
-        rrPlayWarn("cloud flush failed:", e);
-        return false;
-      } finally {
-        rrPlayFlushBusy = false;
-      }
-    }
-
-    async function rrPlaySyncFromCloudIfChanged(user) {
-      if (!user) return null;
-
-      const email = getEmailForProfile(user);
-      if (!email) return null;
-
-      const verifiedId = profileDocIdForEmail(email, true);
-      const unverifiedId = profileDocIdForEmail(email, false);
-
-      async function readDoc(docId) {
-        try {
-          const snap = await db.collection("Profiles").doc(docId).get({ source: "server" });
-          if (snap && snap.exists) return snap.data() || null;
-        } catch (e) {
-          rrPlayWarn("server play read failed:", docId, e);
-        }
-
-        try {
-          const snap = await db.collection("Profiles").doc(docId).get();
-          if (snap && snap.exists) return snap.data() || null;
-        } catch (e) {
-          rrPlayWarn("fallback play read failed:", docId, e);
-        }
-
-        return null;
-      }
-
-      const cloud = (await readDoc(verifiedId)) || (await readDoc(unverifiedId));
-      const cloudPlay = cloud && cloud.play ? cloud.play : null;
-
-      if (!cloudPlay) {
-        rrPlayDbg("no cloud play state found");
-        return rrLoadPlayState();
-      }
-
-      const cloudSig = rrPlayComputeCloudSignature(cloudPlay);
-      const localSig = localStorage.getItem(RR_PLAY_SIGNATURE_KEY) || "";
-
-      if (cloudSig === localSig) {
-        rrPlayDbg("play state unchanged, local sync skipped");
-        return rrLoadPlayState();
-      }
-
-      const local = rrLoadPlayState();
-      const merged = rrNormalizePlayState({
-        ...cloudPlay,
-        activeSession: local.activeSession,
-        pendingEvents: local.pendingEvents
-      });
-
-      rrSavePlayState(merged);
-      localStorage.setItem(RR_PLAY_SIGNATURE_KEY, cloudSig);
-
-      rrPlayDbg("synced play state from cloud", { logs: merged.logs.length });
-      return merged;
-    }
-
-    window.RRPlay = {
-      startGame: rrPlayStartGameSession,
-      flush: rrPlayFlushToCloud,
-      getState: rrLoadPlayState,
-      syncFromCloudIfChanged: rrPlaySyncFromCloudIfChanged
-    };
-
-    window.addEventListener("pagehide", () => {
-      rrPlayFinalizeActiveSession("pagehide");
-      rrPlayFlushToCloud(true).catch(() => {});
-    });
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") {
-        rrPlayFinalizeActiveSession("hidden");
-        rrPlayFlushToCloud(true).catch(() => {});
-      }
-    });
-
-    function rrBindPrefsUI() {
-      rrSetGenderGlobals("unspecified");
-
-      if (prefGenderSelect && !prefGenderSelect.dataset.rrBound) {
-        prefGenderSelect.dataset.rrBound = "1";
-        prefGenderSelect.value = prefGenderSelect.value || "unspecified";
-        prefGenderSelect.addEventListener("change", () => {
-          rrSetGenderGlobals(prefGenderSelect.value);
-        });
-      }
-
-      if (prefTagsHost && !prefTagsHost.dataset.rrBound) {
-        prefTagsHost.dataset.rrBound = "1";
-      }
-
-      if (prefSaveBtn && !prefSaveBtn.dataset.rrBound) {
-        prefSaveBtn.dataset.rrBound = "1";
-        prefSaveBtn.addEventListener("click", async () => {
-          const u = firebase.auth().currentUser;
-          if (!u) {
-            rrSetPrefsStatus("Sign in first.", true);
-            return;
-          }
-
-          try {
-            const before = rrGetLocalProfileState();
-            const after = rrGetPrefsFromUI();
-            if (rrPrefsEqual(before, after)) {
-              rrSetPrefsStatus("No changes to save.");
-              rrDbg("preferences save skipped, nothing changed");
-              return;
-            }
-
-            const email = getEmailForProfile(u);
-            const docId = profileDocIdForEmail(email, !!u.emailVerified);
-            await db.collection("Profiles").doc(docId).set({
-              gender: after.gender,
-              preferences: {
-                favoriteTags: after.favoriteTags
-              },
-              preferencesUpdatedAt: firebase.firestore.Timestamp.now()
-            }, { merge: true });
-
-            rrWriteLocalProfileState({
-              uid: u.uid,
-              email: u.email || email,
-              name: u.displayName || "",
-              verified: !!u.emailVerified,
-              gender: after.gender,
-              favoriteTags: after.favoriteTags
-            });
-
-            rrApplyProfileStateToUI(after);
-            rrSetPrefsStatus("Preferences saved.");
-          } catch (e) {
-            rrErr("preferences save failed:", e);
-            rrSetPrefsStatus("Save failed.", true);
-          }
-        });
-      }
-
-      rrRenderTagPicker();
-    }
-
-    rrBindPrefsUI();
-
     function clearVerifyTimers() {
       if (verifyPoll) { clearInterval(verifyPoll); verifyPoll = null; }
       if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
@@ -1045,7 +584,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const email = cur.email || "";
 
             try { await db.collection("userdata").doc(uid).delete().catch(() => {}); } catch (e) { rrWarn("delete userdata failed", e); }
-            await deleteProfileDocsForEmail(email).catch(e => rrWarn("delete profiles failed", e));
+            try { await deleteProfileDocsForEmail(email); } catch (e) { rrWarn("delete profiles failed", e); }
 
             try { await cur.delete(); }
             catch (e) {
@@ -1213,7 +752,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (!existing) {
         const local = rrGetLocalProfileState();
-        const payload = {
+        return writeProfileDoc(docId, {
           uid: user.uid,
           name: user.displayName || "",
           email,
@@ -1224,19 +763,13 @@ document.addEventListener("DOMContentLoaded", () => {
           },
           accountCreated: now,
           lastSignedIn: now
-        };
-
-        rrDbg("syncProfileDocForUser creating profile doc", payload);
-        return writeProfileDoc(docId, payload, "sync-create");
+        }, "sync-create");
       }
 
-      const payload = {
+      return writeProfileDoc(docId, {
         uid: user.uid,
         lastSignedIn: now
-      };
-
-      rrDbg("syncProfileDocForUser touching profile doc", { docId, keys: Object.keys(payload) });
-      return writeProfileDoc(docId, payload, "sync-touch");
+      }, "sync-touch");
     }
 
     async function migrateProfileDocToVerifiedIfNeeded(user) {
@@ -1331,7 +864,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (prefTagsHost && !prefTagsHost.dataset.rrBound) {
         prefTagsHost.dataset.rrBound = "1";
-        prefTagsHost.style.display = "block";
       }
 
       if (prefSaveBtn && !prefSaveBtn.dataset.rrBound) {
