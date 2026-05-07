@@ -620,6 +620,11 @@
     return card;
   }
 
+  function parseLogEntry(entry) {
+    const raw = String(entry || "");
+    return raw.replace(/^\[[^\]]+\]\s*/, "").trim();
+  }
+
   function getPlayStateSnapshot() {
     try {
       if (window.RRPlay && typeof window.RRPlay.getState === "function") {
@@ -630,93 +635,85 @@
     }
 
     try {
-      return JSON.parse(localStorage.getItem("rr_play_state_v4") || "{}") || {};
+      return JSON.parse(localStorage.getItem("rr_play_state") || "{}") || {};
     } catch {
       return {};
     }
   }
 
-  function stripLogPrefix(entry) {
-    return String(entry || "").replace(/^\[[^\]]+\]\s*/, "").trim();
-  }
-
-  function getRecentGamesForHomepage() {
+  function getRecentGamesForHomepage(limit = 10) {
     const state = getPlayStateSnapshot();
     const logs = Array.isArray(state.logs) ? state.logs : [];
-    const byName = new Map();
 
+    const nameToGame = new Map();
     for (const [path, game] of Object.entries(GAME_CATALOG)) {
       if (game && game.name) {
-        byName.set(String(game.name).toLowerCase(), { path, game });
+        nameToGame.set(String(game.name).toLowerCase(), { path, game });
       }
     }
 
     const recent = [];
-    const seenPaths = new Set();
-
-    for (const entry of logs) {
-      const gameName = stripLogPrefix(entry).toLowerCase();
-      const found = byName.get(gameName);
-      if (!found) continue;
-      if (seenPaths.has(found.path)) continue;
-      seenPaths.add(found.path);
-      recent.push(found);
-      if (recent.length >= 12) break;
+    for (const entry of logs.slice(0, limit)) {
+      const name = parseLogEntry(entry).toLowerCase();
+      const found = nameToGame.get(name);
+      if (found) recent.push(found);
     }
 
+    console.log("[GAMEROW]", "recent logs read:", logs.length, "recent rendered:", recent.length);
     return recent;
-  }
-
-  function clearElement(el) {
-    if (el) el.innerHTML = "";
-  }
-
-  function createRowSection(titleText, items, emptyText) {
-    const section = document.createElement("section");
-    section.className = "rr-home-row";
-
-    const title = document.createElement("h2");
-    title.textContent = titleText;
-    section.appendChild(title);
-
-    const track = document.createElement("div");
-    track.className = "rr-home-row-track";
-
-    if (!items.length) {
-      const empty = document.createElement("p");
-      empty.textContent = emptyText || "Nothing here yet.";
-      track.appendChild(empty);
-    } else {
-      const frag = document.createDocumentFragment();
-      for (const item of items) {
-        frag.appendChild(item);
-      }
-      track.appendChild(frag);
-    }
-
-    section.appendChild(track);
-    return section;
   }
 
   function renderMainView() {
     const main = document.getElementById("rr-main-view");
     if (!main) return;
 
-    clearElement(main);
+    main.innerHTML = "";
 
-    const latestItems = Object.entries(GAME_CATALOG)
+    const latestGames = Object.entries(GAME_CATALOG)
       .filter(([, game]) => Array.isArray(game.tags) && game.tags.includes("Latest"))
       .sort((a, b) => String(a[1].name || "").localeCompare(String(b[1].name || ""), undefined, { sensitivity: "base" }))
       .map(([path, game]) => createGameCard(path, game));
 
-    const recentEntries = getRecentGamesForHomepage().map(({ path, game }) => createGameCard(path, game));
+    const recentGames = getRecentGamesForHomepage(10).map(({ path, game }) => createGameCard(path, game));
 
-    main.appendChild(createRowSection("Latest Games", latestItems, "No Latest games marked yet."));
-    main.appendChild(createRowSection("Recently Played", recentEntries, "Play a game to see it here."));
+    const latestSection = document.createElement("section");
+    latestSection.className = "rr-home-row";
+    const latestTitle = document.createElement("h2");
+    latestTitle.textContent = "Latest Games";
+    latestSection.appendChild(latestTitle);
+    const latestTrack = document.createElement("div");
+    latestTrack.className = "rr-home-row-track";
+    if (latestGames.length) {
+      latestGames.forEach(card => latestTrack.appendChild(card));
+    } else {
+      const p = document.createElement("p");
+      p.textContent = "No Latest games marked yet.";
+      latestTrack.appendChild(p);
+    }
+    latestSection.appendChild(latestTrack);
 
-    log("rendered main view", {
-      latest: latestItems.length,
-      recent: recentEntries.length
+    const recentSection = document.createElement("section");
+    recentSection.className = "rr-home-row";
+    const recentTitle = document.createElement("h2");
+    recentTitle.textContent = "Recently Played";
+    recentSection.appendChild(recentTitle);
+    const recentTrack = document.createElement("div");
+    recentTrack.className = "rr-home-row-track";
+    if (recentGames.length) {
+      recentGames.forEach(card => recentTrack.appendChild(card));
+    } else {
+      const p = document.createElement("p");
+      p.textContent = "Play a game to see it here.";
+      recentTrack.appendChild(p);
+    }
+    recentSection.appendChild(recentTrack);
+
+    main.appendChild(latestSection);
+    main.appendChild(recentSection);
+
+    console.log("[GAMEROW]", "rendered main view", {
+      latest: latestGames.length,
+      recent: recentGames.length
     });
   }
 
@@ -872,6 +869,7 @@
         libTab.style.fontWeight = "normal";
         mainView.style.display = "block";
         libraryView.style.display = "none";
+        console.log("[GAMEROW]", "tab -> main");
       } else {
         mainTab.style.color = "#4193c9";
         mainTab.style.fontWeight = "normal";
@@ -879,6 +877,7 @@
         libTab.style.fontWeight = "bold";
         mainView.style.display = "none";
         libraryView.style.display = "block";
+        console.log("[GAMEROW]", "tab -> library");
       }
     }
 
@@ -900,7 +899,7 @@
 
     setTabState("main");
 
-    return { shell, tabs, mainTab, libTab, mainView, libraryView, controls, search, count, grid };
+    return { search, count, grid };
   }
 
   function renderLibraryView() {
@@ -982,20 +981,10 @@
     return `[${pad(date.getHours())}.${pad(date.getMinutes())}.${pad(date.getSeconds())} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}]`;
   }
 
-  function rrSafeLoadPlayState() {
-    try {
-      return (window.RRPlay && typeof window.RRPlay.getState === "function")
-        ? window.RRPlay.getState()
-        : JSON.parse(localStorage.getItem("rr_play_state_v4") || "{}");
-    } catch {
-      return {};
-    }
-  }
-
   function rrRegisterGamePlay(game) {
     if (!game) return;
 
-    const startTracking = () => {
+    const tryStart = () => {
       if (window.RRPlay && typeof window.RRPlay.startGame === "function") {
         window.RRPlay.startGame({
           path: normalizePath(window.location.pathname),
@@ -1013,12 +1002,12 @@
       return false;
     };
 
-    if (startTracking()) return;
+    if (tryStart()) return;
 
     let tries = 0;
     const timer = setInterval(() => {
       tries++;
-      if (startTracking() || tries >= 30) {
+      if (tryStart() || tries >= 30) {
         clearInterval(timer);
         if (tries >= 30) warn("RRPlay was not ready in time for:", game.name);
       }
@@ -1095,12 +1084,6 @@
     log("title set to:", document.title);
     log("description set to:", descriptionMeta.content);
     log("keywords set to:", keywordsMeta.content);
-  }
-
-  function renderMainViewIfReady() {
-    const mainView = document.getElementById("rr-main-view");
-    if (!mainView) return;
-    renderMainView();
   }
 
   async function initGamePage() {
