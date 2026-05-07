@@ -562,6 +562,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return nextState;
     }
 
+    // play state helpers stay here too
     const RR_PLAY_STORAGE_KEY = "rr_play_state";
     const RR_PLAY_SIGNATURE_KEY = "rr_play_signature";
     let rrPlayFlushTimer = null;
@@ -1330,6 +1331,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (prefTagsHost && !prefTagsHost.dataset.rrBound) {
         prefTagsHost.dataset.rrBound = "1";
+        prefTagsHost.style.display = "block";
       }
 
       if (prefSaveBtn && !prefSaveBtn.dataset.rrBound) {
