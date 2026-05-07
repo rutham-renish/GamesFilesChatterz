@@ -621,8 +621,23 @@
   }
 
   function parseLogEntry(entry) {
-    const raw = String(entry || "");
-    return raw.replace(/^\[[^\]]+\]\s*/, "").trim();
+    if (entry && typeof entry === "object") {
+      return {
+        text: String(entry.text || entry.game || entry.name || "").trim(),
+        path: String(entry.path || "").trim(),
+        game: String(entry.game || entry.name || "").trim()
+      };
+    }
+
+    const raw = String(entry || "").trim();
+    const match = raw.match(/^\[[^\]]+\]\s*(.*)$/);
+    const game = (match ? match[1] : raw).trim();
+
+    return {
+      text: raw,
+      path: "",
+      game
+    };
   }
 
   function getPlayStateSnapshot() {
@@ -641,40 +656,60 @@
     }
   }
 
+  function findGameByNameOrPath(name, path) {
+    if (path && GAME_CATALOG[path]) {
+      return { path, game: GAME_CATALOG[path] };
+    }
+
+    const cleanName = String(name || "").toLowerCase();
+    for (const [p, game] of Object.entries(GAME_CATALOG)) {
+      if (String(game.name || "").toLowerCase() === cleanName) {
+        return { path: p, game };
+      }
+    }
+
+    return null;
+  }
+
   function getRecentGamesForHomepage(limit = 10) {
     const state = getPlayStateSnapshot();
     const logs = Array.isArray(state.logs) ? state.logs : [];
 
-    const nameToGame = new Map();
-    for (const [path, game] of Object.entries(GAME_CATALOG)) {
-      if (game && game.name) {
-        nameToGame.set(String(game.name).toLowerCase(), { path, game });
+    const recent = [];
+    console.log("[GAMEROW]", "recent logs found:", logs.length);
+
+    for (const entry of logs.slice(0, limit)) {
+      const parsed = parseLogEntry(entry);
+      const found = findGameByNameOrPath(parsed.game, parsed.path);
+      console.log("[GAMEROW]", "log entry:", parsed.game || parsed.text, "path:", parsed.path || "(none)", "found:", !!found);
+
+      if (found) {
+        recent.push(found);
       }
     }
 
-    const recent = [];
-    for (const entry of logs.slice(0, limit)) {
-      const name = parseLogEntry(entry).toLowerCase();
-      const found = nameToGame.get(name);
-      if (found) recent.push(found);
-    }
-
-    console.log("[GAMEROW]", "recent logs read:", logs.length, "recent rendered:", recent.length);
+    console.log("[GAMEROW]", "recent games ready:", recent.length);
     return recent;
   }
 
   function renderMainView() {
-    const main = document.getElementById("rr-main-view");
-    if (!main) return;
+    const ui = ensureHomepageShell();
+    if (!ui) return;
+
+    const main = ui.mainView || document.getElementById("rr-main-view");
+    if (!main) {
+      console.log("[GAMEROW]", "main view missing");
+      return;
+    }
 
     main.innerHTML = "";
 
-    const latestGames = Object.entries(GAME_CATALOG)
+    const latestItems = Object.entries(GAME_CATALOG)
       .filter(([, game]) => Array.isArray(game.tags) && game.tags.includes("Latest"))
       .sort((a, b) => String(a[1].name || "").localeCompare(String(b[1].name || ""), undefined, { sensitivity: "base" }))
       .map(([path, game]) => createGameCard(path, game));
 
-    const recentGames = getRecentGamesForHomepage(10).map(({ path, game }) => createGameCard(path, game));
+    const recentEntries = getRecentGamesForHomepage(10).map(({ path, game }) => createGameCard(path, game));
 
     const latestSection = document.createElement("section");
     latestSection.className = "rr-home-row";
@@ -683,8 +718,8 @@
     latestSection.appendChild(latestTitle);
     const latestTrack = document.createElement("div");
     latestTrack.className = "rr-home-row-track";
-    if (latestGames.length) {
-      latestGames.forEach(card => latestTrack.appendChild(card));
+    if (latestItems.length) {
+      latestItems.forEach(card => latestTrack.appendChild(card));
     } else {
       const p = document.createElement("p");
       p.textContent = "No Latest games marked yet.";
@@ -699,8 +734,8 @@
     recentSection.appendChild(recentTitle);
     const recentTrack = document.createElement("div");
     recentTrack.className = "rr-home-row-track";
-    if (recentGames.length) {
-      recentGames.forEach(card => recentTrack.appendChild(card));
+    if (recentEntries.length) {
+      recentEntries.forEach(card => recentTrack.appendChild(card));
     } else {
       const p = document.createElement("p");
       p.textContent = "Play a game to see it here.";
@@ -712,8 +747,8 @@
     main.appendChild(recentSection);
 
     console.log("[GAMEROW]", "rendered main view", {
-      latest: latestGames.length,
-      recent: recentGames.length
+      latest: latestItems.length,
+      recent: recentEntries.length
     });
   }
 
@@ -899,7 +934,7 @@
 
     setTabState("main");
 
-    return { search, count, grid };
+    return { shell, tabs, mainTab, libTab, mainView, libraryView, controls, search, count, grid };
   }
 
   function renderLibraryView() {
@@ -970,48 +1005,16 @@
       readyState: document.readyState
     });
 
+    ensureHomepageShell();
     renderMainView();
     renderLibraryView();
 
     console.log("[LIBRARY]", "homepage init finished");
   }
 
-  function rrGameLogStamp(date = new Date()) {
+  function rrStamp(date = new Date()) {
     const pad = (n) => String(n).padStart(2, "0");
     return `[${pad(date.getHours())}.${pad(date.getMinutes())}.${pad(date.getSeconds())} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}]`;
-  }
-
-  function rrRegisterGamePlay(game) {
-    if (!game) return;
-
-    const tryStart = () => {
-      if (window.RRPlay && typeof window.RRPlay.startGame === "function") {
-        window.RRPlay.startGame({
-          path: normalizePath(window.location.pathname),
-          name: game.name,
-          interface: game.interface || "",
-          rTouchMode: game.rTouchMode || null
-        });
-        log("play session started for:", game.name);
-
-        if (window.RRPlay && typeof window.RRPlay.flush === "function") {
-          window.RRPlay.flush(true).catch(e => warn("play flush failed:", e));
-        }
-        return true;
-      }
-      return false;
-    };
-
-    if (tryStart()) return;
-
-    let tries = 0;
-    const timer = setInterval(() => {
-      tries++;
-      if (tryStart() || tries >= 30) {
-        clearInterval(timer);
-        if (tries >= 30) warn("RRPlay was not ready in time for:", game.name);
-      }
-    }, 100);
   }
 
   async function injectScripts(game) {
@@ -1086,6 +1089,108 @@
     log("keywords set to:", keywordsMeta.content);
   }
 
+  function parseStoredLogEntry(entry) {
+    if (entry && typeof entry === "object") {
+      return {
+        game: String(entry.game || entry.name || "").trim(),
+        path: String(entry.path || "").trim(),
+        text: String(entry.text || "").trim()
+      };
+    }
+
+    const raw = String(entry || "").trim();
+    const match = raw.match(/^\[[^\]]+\]\s*(.*)$/);
+    return {
+      game: (match ? match[1] : raw).trim(),
+      path: "",
+      text: raw
+    };
+  }
+
+  function rrGetRecentGames(limit = 10) {
+    const state = (window.RRPlay && typeof window.RRPlay.getState === "function")
+      ? window.RRPlay.getState()
+      : JSON.parse(localStorage.getItem("rr_play_state") || "{}");
+
+    const logs = Array.isArray(state && state.logs) ? state.logs : [];
+    console.log("[GAMEROW]", "read logs:", logs.length);
+
+    const picked = [];
+    for (const entry of logs.slice(0, limit)) {
+      const parsed = parseStoredLogEntry(entry);
+      const targetPath = parsed.path && GAME_CATALOG[parsed.path] ? parsed.path : "";
+      let match = null;
+
+      if (targetPath) {
+        match = { path: targetPath, game: GAME_CATALOG[targetPath] };
+      } else {
+        const cleanName = String(parsed.game || "").toLowerCase();
+        for (const [path, game] of Object.entries(GAME_CATALOG)) {
+          if (String(game.name || "").toLowerCase() === cleanName) {
+            match = { path, game };
+            break;
+          }
+        }
+      }
+
+      console.log("[GAMEROW]", "entry:", parsed.game || parsed.text || "(blank)", "matched:", !!match);
+      if (match) picked.push(match);
+    }
+
+    return picked;
+  }
+
+  function rrRenderMainRowSection(titleText, cards, emptyText) {
+    const section = document.createElement("section");
+    section.className = "rr-home-row";
+
+    const title = document.createElement("h2");
+    title.textContent = titleText;
+    section.appendChild(title);
+
+    const track = document.createElement("div");
+    track.className = "rr-home-row-track";
+
+    if (cards.length) {
+      for (const card of cards) track.appendChild(card);
+    } else {
+      const p = document.createElement("p");
+      p.textContent = emptyText;
+      track.appendChild(p);
+    }
+
+    section.appendChild(track);
+    return section;
+  }
+
+  function renderMainView() {
+    const ui = ensureHomepageShell();
+    if (!ui) return;
+
+    const mainView = ui.mainView || document.getElementById("rr-main-view");
+    if (!mainView) {
+      console.log("[GAMEROW]", "main view missing");
+      return;
+    }
+
+    mainView.innerHTML = "";
+
+    const latestCards = Object.entries(GAME_CATALOG)
+      .filter(([, game]) => Array.isArray(game.tags) && game.tags.includes("Latest"))
+      .sort((a, b) => String(a[1].name || "").localeCompare(String(b[1].name || ""), undefined, { sensitivity: "base" }))
+      .map(([path, game]) => createGameCard(path, game));
+
+    const recentCards = rrGetRecentGames(10).map(({ path, game }) => createGameCard(path, game));
+
+    mainView.appendChild(rrRenderMainRowSection("Latest Games", latestCards, "No Latest games marked yet."));
+    mainView.appendChild(rrRenderMainRowSection("Recently Played", recentCards, "Play a game to see it here."));
+
+    console.log("[GAMEROW]", "rendered main view", {
+      latest: latestCards.length,
+      recent: recentCards.length
+    });
+  }
+
   async function initGamePage() {
     const game = getGameDataForCurrentPage();
     if (!game) {
@@ -1096,7 +1201,20 @@
     injectHeadTags();
     updateHeadForGame(game);
     await injectScripts(game);
-    rrRegisterGamePlay(game);
+
+    if (window.RRPlay && typeof window.RRPlay.startGame === "function") {
+      window.RRPlay.startGame({
+        path: normalizePath(window.location.pathname),
+        name: game.name,
+        interface: game.interface || "",
+        rTouchMode: game.rTouchMode || null
+      });
+      log("play session started for:", game.name);
+
+      if (window.RRPlay && typeof window.RRPlay.flush === "function") {
+        window.RRPlay.flush(true).catch(e => warn("play flush failed:", e));
+      }
+    }
 
     log("game page init finished successfully");
   }
