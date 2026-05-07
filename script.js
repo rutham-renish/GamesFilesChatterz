@@ -340,6 +340,28 @@ document.addEventListener("DOMContentLoaded", () => {
       return null;
     }
 
+    async function writeProfileDoc(docId, data, label) {
+      if (!docId) {
+        rrWarn(`${label}: missing docId`, data);
+        return false;
+      }
+
+      try {
+        rrDbg(`${label}: writing`, { docId, keys: Object.keys(data || {}) });
+        await db.collection("Profiles").doc(docId).set(data, { merge: true });
+        rrDbg(`${label}: write OK`, docId);
+        return true;
+      } catch (e) {
+        rrErr(`${label}: write FAILED`, {
+          docId,
+          code: e && e.code,
+          message: e && e.message,
+          err: e
+        });
+        return false;
+      }
+    }
+
     function rrApplyProfileStateToUI(state) {
       const clean = {
         uid: String(state.uid || ""),
@@ -1699,7 +1721,7 @@ document.addEventListener("DOMContentLoaded", () => {
   startRRProfiles().catch((e) => {
     rrErr("boot crashed:", e);
   });
-  
+
   // --------- Theme / disguise / r-touch / toolbar JS (id-based) ----------
 const faviconLink         = document.querySelector("link[rel='icon']");
 const shortcutFaviconLink = document.querySelector("link[rel='shortcut icon']");
