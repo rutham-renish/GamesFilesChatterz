@@ -304,6 +304,42 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
 
+    async function getExistingProfileDataForEmail(email) {
+      const e = rrCleanEmail(email);
+      if (!e) return null;
+
+      rrDbg("getExistingProfileDataForEmail", e);
+
+      const verifiedId = profileDocIdForEmail(e, true);
+      const unverifiedId = profileDocIdForEmail(e, false);
+
+      const tryRead = async (docId) => {
+        try {
+          const snap = await db.collection("Profiles").doc(docId).get({ source: "server" });
+          if (snap && snap.exists) return snap.data() || {};
+        } catch (err) {
+          rrWarn("server profile read failed:", docId, err);
+        }
+
+        try {
+          const snap = await db.collection("Profiles").doc(docId).get();
+          if (snap && snap.exists) return snap.data() || {};
+        } catch (err) {
+          rrWarn("fallback profile read failed:", docId, err);
+        }
+
+        return null;
+      };
+
+      const verified = await tryRead(verifiedId);
+      if (verified) return verified;
+
+      const unverified = await tryRead(unverifiedId);
+      if (unverified) return unverified;
+
+      return null;
+    }
+
     function rrApplyProfileStateToUI(state) {
       const clean = {
         uid: String(state.uid || ""),
@@ -448,7 +484,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const verifiedId = profileDocIdForEmail(email, true);
       const unverifiedId = profileDocIdForEmail(email, false);
 
-      async function readDoc(docId) {
+      const readDoc = async (docId) => {
         try {
           const snap = await db.collection("Profiles").doc(docId).get({ source: "server" });
           if (snap && snap.exists) return snap.data() || null;
@@ -464,7 +500,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         return null;
-      }
+      };
 
       const verifiedData = await readDoc(verifiedId);
       if (verifiedData) return rrGetProfileStateFromCloudData(verifiedData, user);
@@ -1079,11 +1115,6 @@ document.addEventListener("DOMContentLoaded", () => {
         rrDbg("step 2: rrRefreshProfileFromCloudIfChanged");
         await rrRefreshProfileFromCloudIfChanged(user);
 
-        rrDbg("step 3: optional play sync skipped on settings pages");
-        if (currentPath.startsWith("/games/") && window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
-          await window.RRPlay.syncFromCloudIfChanged(user).catch(e => rrWarn("RRPlay sync failed:", e));
-        }
-
         rrDbg("handleSignedIn complete", {
           uid: user.uid,
           email: user.email,
@@ -1146,6 +1177,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const docId = profileDocIdForEmail(email, verified);
       const now = firebase.firestore.Timestamp.now();
 
+      rrDbg("syncProfileDocForUser start", { email, verified, docId });
+
       const existing = await getExistingProfileDataForEmail(email).catch(err => {
         rrWarn("existing profile lookup failed", {
           email,
@@ -1157,7 +1190,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (!existing) {
         const local = rrGetLocalProfileState();
-        return writeProfileDoc(docId, {
+        const payload = {
           uid: user.uid,
           name: user.displayName || "",
           email,
@@ -1168,13 +1201,19 @@ document.addEventListener("DOMContentLoaded", () => {
           },
           accountCreated: now,
           lastSignedIn: now
-        }, "sync-create");
+        };
+
+        rrDbg("syncProfileDocForUser creating profile doc", payload);
+        return writeProfileDoc(docId, payload, "sync-create");
       }
 
-      return writeProfileDoc(docId, {
+      const payload = {
         uid: user.uid,
         lastSignedIn: now
-      }, "sync-touch");
+      };
+
+      rrDbg("syncProfileDocForUser touching profile doc", { docId, keys: Object.keys(payload) });
+      return writeProfileDoc(docId, payload, "sync-touch");
     }
 
     async function migrateProfileDocToVerifiedIfNeeded(user) {
