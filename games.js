@@ -383,6 +383,26 @@
     }
   };
 
+  function collectAllTagsFromCatalog(catalog) {
+  const tags = new Set();
+
+  for (const game of Object.values(catalog || {})) {
+    if (!game || !Array.isArray(game.tags)) continue;
+    for (const tag of game.tags) {
+      const clean = String(tag || "").trim();
+      if (clean) tags.add(clean);
+    }
+  }
+
+  return Array.from(tags).sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: "base" })
+  );
+}
+
+window.RRGameCatalog = GAME_CATALOG;
+window.RRAllTags = collectAllTagsFromCatalog(GAME_CATALOG);
+console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
+  
   const SITE_KEYWORDS = ["r", "rr", "games", "fun", "web"];
 
   const RR_HEAD_TAGS = [
