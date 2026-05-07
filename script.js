@@ -241,6 +241,248 @@ document.addEventListener("DOMContentLoaded", () => {
       return null;
     }
 
+    // ---------- PREFERENCES ----------
+    const RR_PREFS_STORAGE_KEY = "rr_preferences";
+
+    function rrPrefsLog(...args) {
+      console.log("[PREFS]", ...args);
+    }
+
+    function rrPrefsWarn(...args) {
+      console.warn("[PREFS]", ...args);
+    }
+
+    function rrPrefsErr(...args) {
+      console.error("[PREFS]", ...args);
+    }
+
+    function rrCleanPrefsGender(value) {
+      const v = String(value || "").trim().toLowerCase();
+      if (v === "male" || v === "female" || v === "unspecified") return v;
+      return "unspecified";
+    }
+
+    function rrCleanPrefsTags(value) {
+      if (!Array.isArray(value)) return [];
+      const out = [];
+      const seen = new Set();
+
+      for (const raw of value) {
+        const tag = String(raw || "").trim();
+        if (!tag) continue;
+        if (seen.has(tag)) continue;
+        seen.add(tag);
+        out.push(tag);
+      }
+
+      return out;
+    }
+
+    function rrNormalizePrefs(input) {
+      const src = input && typeof input === "object" ? input : {};
+      return {
+        gender: rrCleanPrefsGender(src.gender),
+        favoriteTags: rrCleanPrefsTags(src.favoriteTags)
+      };
+    }
+
+    function rrReadLocalPrefs() {
+      try {
+        const raw = localStorage.getItem(RR_PREFS_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        const prefs = rrNormalizePrefs(parsed);
+        rrPrefsLog("read local prefs", prefs);
+        return prefs;
+      } catch (e) {
+        rrPrefsWarn("read local prefs failed:", e);
+        return null;
+      }
+    }
+
+    function rrWriteLocalPrefs(prefs) {
+      const clean = rrNormalizePrefs(prefs);
+      localStorage.setItem(RR_PREFS_STORAGE_KEY, JSON.stringify(clean));
+      rrPrefsLog("wrote local prefs", clean);
+      return clean;
+    }
+
+    function rrGetPrefsElements() {
+      return {
+        gender: document.getElementById("pref-gender"),
+        tags: document.getElementById("pref-tags"),
+        saveBtn: document.getElementById("save-preferences-btn"),
+        status: document.getElementById("pref-status")
+      };
+    }
+
+    function rrGetPrefsFromUI() {
+      const els = rrGetPrefsElements();
+      const gender = rrCleanPrefsGender(els.gender ? els.gender.value : "unspecified");
+
+      const rawTags = els.tags ? String(els.tags.value || "") : "";
+      const favoriteTags = rawTags
+        .split(/[\n,]/g)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      const prefs = rrNormalizePrefs({ gender, favoriteTags });
+      rrPrefsLog("read prefs from UI", prefs);
+      return prefs;
+    }
+
+    function rrApplyPrefsToUI(prefs) {
+      const clean = rrNormalizePrefs(prefs);
+      const els = rrGetPrefsElements();
+
+      if (els.gender) els.gender.value = clean.gender;
+      if (els.tags) els.tags.value = clean.favoriteTags.join(", ");
+
+      rrPrefsLog("applied prefs to UI", clean);
+    }
+
+    function rrSetPrefsStatus(message, isError = false) {
+      const els = rrGetPrefsElements();
+      if (!els.status) return;
+      els.status.textContent = message || "";
+      els.status.style.color = isError ? "crimson" : "inherit";
+    }
+
+    function rrPrefsEqual(a, b) {
+      const x = rrNormalizePrefs(a);
+      const y = rrNormalizePrefs(b);
+      return (
+        x.gender === y.gender &&
+        JSON.stringify(x.favoriteTags) === JSON.stringify(y.favoriteTags)
+      );
+    }
+
+    async function rrLoadPrefsFromCloud(user) {
+      if (!user) return null;
+
+      const email = getEmailForProfile(user);
+      if (!email) {
+        rrPrefsWarn("load from cloud: no email");
+        return null;
+      }
+
+      const verifiedId = profileDocIdForEmail(email, true);
+      const unverifiedId = profileDocIdForEmail(email, false);
+
+      rrPrefsLog("loading prefs from cloud", { email, verifiedId, unverifiedId });
+
+      async function readDoc(docId) {
+        try {
+          const snap = await db.collection("Profiles").doc(docId).get({ source: "server" });
+          if (!snap.exists) return null;
+          return snap.data() || null;
+        } catch (e) {
+          rrPrefsWarn("server read failed for doc:", docId, e);
+          try {
+            const snap2 = await db.collection("Profiles").doc(docId).get();
+            if (!snap2.exists) return null;
+            return snap2.data() || null;
+          } catch (e2) {
+            rrPrefsWarn("fallback read failed for doc:", docId, e2);
+            return null;
+          }
+        }
+      }
+
+      const verifiedData = await readDoc(verifiedId);
+      if (verifiedData && verifiedData.preferences) {
+        const prefs = rrNormalizePrefs(verifiedData.preferences);
+        rrPrefsLog("loaded prefs from verified profile", prefs);
+        return prefs;
+      }
+
+      const unverifiedData = await readDoc(unverifiedId);
+      if (unverifiedData && unverifiedData.preferences) {
+        const prefs = rrNormalizePrefs(unverifiedData.preferences);
+        rrPrefsLog("loaded prefs from unverified profile", prefs);
+        return prefs;
+      }
+
+      rrPrefsLog("no cloud prefs found");
+      return null;
+    }
+
+    async function rrSavePrefsToCloud(user, prefs) {
+      if (!user) throw new Error("No current user");
+      const email = getEmailForProfile(user);
+      if (!email) throw new Error("No email available");
+
+      const clean = rrNormalizePrefs(prefs);
+      const docId = profileDocIdForEmail(email, !!user.emailVerified);
+      const now = firebase.firestore.Timestamp.now();
+
+      rrPrefsLog("saving prefs to cloud", { docId, clean });
+
+      await db.collection("Profiles").doc(docId).set({
+        preferences: {
+          gender: clean.gender,
+          favoriteTags: clean.favoriteTags
+        },
+        preferencesUpdatedAt: now
+      }, { merge: true });
+
+      return clean;
+    }
+
+    async function rrRefreshPrefsForUser(user) {
+      rrPrefsLog("refresh prefs start");
+
+      const cloudPrefs = await rrLoadPrefsFromCloud(user);
+      const localPrefs = rrReadLocalPrefs();
+      const currentPrefs = cloudPrefs || localPrefs || rrGetPrefsFromUI() || {
+        gender: "unspecified",
+        favoriteTags: []
+      };
+
+      const clean = rrNormalizePrefs(currentPrefs);
+      rrWriteLocalPrefs(clean);
+      rrApplyPrefsToUI(clean);
+      rrPrefsLog("refresh prefs done", clean);
+
+      return clean;
+    }
+
+    function rrBindPrefsUI() {
+      const els = rrGetPrefsElements();
+      if (els.saveBtn && !els.saveBtn.dataset.rrBound) {
+        els.saveBtn.dataset.rrBound = "1";
+        els.saveBtn.addEventListener("click", async () => {
+          const user = firebase.auth().currentUser;
+          if (!user) {
+            rrSetPrefsStatus("Sign in first.", true);
+            return;
+          }
+
+          try {
+            const prefs = rrGetPrefsFromUI();
+            const before = rrReadLocalPrefs();
+
+            if (before && rrPrefsEqual(before, prefs)) {
+              rrSetPrefsStatus("No changes to save.");
+              rrPrefsLog("save skipped because nothing changed");
+              return;
+            }
+
+            const saved = await rrSavePrefsToCloud(user, prefs);
+            rrWriteLocalPrefs(saved);
+            rrApplyPrefsToUI(saved);
+            rrSetPrefsStatus("Preferences saved.");
+            rrPrefsLog("save complete", saved);
+          } catch (e) {
+            rrPrefsErr("save failed:", e);
+            rrSetPrefsStatus("Save failed.", true);
+          }
+        });
+      }
+    }
+
+    rrBindPrefsUI();
+
     async function createSignupProfileDoc(user, fullName, emailHint = "") {
       if (!user) {
         rrWarn("createSignupProfileDoc: missing user");
@@ -264,7 +506,11 @@ document.addEventListener("DOMContentLoaded", () => {
         uid: user.uid,
         accountCreated: now,
         lastSignedIn: now,
-        verified: false
+        verified: false,
+        preferences: rrNormalizePrefs(rrReadLocalPrefs() || rrGetPrefsFromUI() || {
+          gender: "unspecified",
+          favoriteTags: []
+        })
       }, "signup");
     }
 
@@ -304,6 +550,11 @@ document.addEventListener("DOMContentLoaded", () => {
       };
 
       if (existing && existing.accountCreated) payload.accountCreated = existing.accountCreated;
+      if (existing && existing.preferences) payload.preferences = rrNormalizePrefs(existing.preferences);
+      if (!payload.preferences) payload.preferences = rrNormalizePrefs(rrReadLocalPrefs() || {
+        gender: "unspecified",
+        favoriteTags: []
+      });
 
       return writeProfileDoc(docId, payload, "sync");
     }
@@ -616,6 +867,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (userUidSpan) userUidSpan.textContent = user.uid;
 
         await syncProfileDocForUser(user, user.email);
+        await rrRefreshPrefsForUser(user);
+
         rrDbg("handleSignedIn complete", { uid: user.uid, email: user.email, verified: user.emailVerified });
       } catch (e) {
         rrErr("handleSignedIn error:", e);
@@ -770,6 +1023,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             await migrateProfileDocToVerifiedIfNeeded(user).catch(e => rrWarn("migrateProfileDocToVerifiedIfNeeded signIn", e));
             await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser signIn", e));
+            await rrRefreshPrefsForUser(user).catch(e => rrWarn("rrRefreshPrefsForUser signIn", e));
 
             rrVerificationPending = false;
 
