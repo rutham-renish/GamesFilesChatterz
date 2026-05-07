@@ -502,8 +502,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return `[${pad(date.getHours())}.${pad(date.getMinutes())}.${pad(date.getSeconds())} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}]`;
     }
 
-    const RR_PLAY_STORAGE_KEY = "rr_play_state_v3";
-    const RR_PLAY_SIGNATURE_KEY = "rr_play_signature_v3";
+    const RR_PLAY_STORAGE_KEY = "rr_play_state_v4";
+    const RR_PLAY_SIGNATURE_KEY = "rr_play_signature_v4";
     let rrPlayFlushTimer = null;
     let rrPlayFlushBusy = false;
 
@@ -523,31 +523,15 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    function rrCreateEmptyPlayState() {
-      return {
-        activeSession: null,
-        logs: [],
-        totalPlays: 0,
-        totalPlayMs: 0,
-        gameStats: {},
-        tagStats: {},
-        mostPlayedGame: null,
-        mostPlayedTag: null,
-        pendingEvents: []
-      };
-    }
-
     function rrNormalizePlayState(raw) {
       const src = raw && typeof raw === "object" ? raw : {};
       return {
         activeSession: src.activeSession && typeof src.activeSession === "object" ? src.activeSession : null,
-        logs: Array.isArray(src.logs) ? src.logs : [],
+        logs: Array.isArray(src.logs) ? src.logs.slice(0, 100) : [],
         totalPlays: Number(src.totalPlays || 0),
         totalPlayMs: Number(src.totalPlayMs || 0),
         gameStats: src.gameStats && typeof src.gameStats === "object" ? src.gameStats : {},
-        tagStats: src.tagStats && typeof src.tagStats === "object" ? src.tagStats : {},
         mostPlayedGame: src.mostPlayedGame || null,
-        mostPlayedTag: src.mostPlayedTag || null,
         pendingEvents: Array.isArray(src.pendingEvents) ? src.pendingEvents : []
       };
     }
@@ -558,6 +542,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function rrSavePlayState(state) {
       const clean = rrNormalizePlayState(state);
+      clean.logs = clean.logs.slice(0, 100);
       localStorage.setItem(RR_PLAY_STORAGE_KEY, JSON.stringify(clean));
       rrPlayDbg("saved local play state", {
         totalPlays: clean.totalPlays,
@@ -581,7 +566,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function rrPlayUpdateTopStats(state) {
       state.mostPlayedGame = rrPlayComputeTopEntry(state.gameStats);
-      state.mostPlayedTag = rrPlayComputeTopEntry(state.tagStats);
     }
 
     function rrPlayCreateSessionId() {
@@ -589,14 +573,6 @@ document.addEventListener("DOMContentLoaded", () => {
         return window.crypto.randomUUID();
       }
       return `rr_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-    }
-
-    function rrPlayScheduleFlush() {
-      if (rrPlayFlushTimer) clearTimeout(rrPlayFlushTimer);
-      rrPlayFlushTimer = setTimeout(() => {
-        rrPlayFlushTimer = null;
-        rrPlayFlushToCloud(false).catch(e => rrPlayWarn("flush failed:", e));
-      }, 7000);
     }
 
     function rrPlayQueueEvent(evt) {
@@ -609,6 +585,14 @@ document.addEventListener("DOMContentLoaded", () => {
       rrPlayScheduleFlush();
     }
 
+    function rrPlayScheduleFlush() {
+      if (rrPlayFlushTimer) clearTimeout(rrPlayFlushTimer);
+      rrPlayFlushTimer = setTimeout(() => {
+        rrPlayFlushTimer = null;
+        rrPlayFlushToCloud(false).catch(e => rrPlayWarn("flush failed:", e));
+      }, 7000);
+    }
+
     function rrPlayFinalizeActiveSession(reason = "switch") {
       const state = rrLoadPlayState();
       const active = state.activeSession;
@@ -617,7 +601,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const endedAt = Date.now();
       const durationMs = Math.max(0, endedAt - Number(active.startedAt || endedAt));
-      const stamp = rrCleanTimestampString(new Date(endedAt));
 
       state.activeSession = null;
       state.totalPlayMs += durationMs;
@@ -637,39 +620,15 @@ document.addEventListener("DOMContentLoaded", () => {
         state.gameStats[gameKey].lastPlayedAt = endedAt;
       }
 
-      for (const tag of Array.isArray(active.tags) ? active.tags : []) {
-        const cleanTag = String(tag || "").trim();
-        if (!cleanTag) continue;
-        if (!state.tagStats[cleanTag]) {
-          state.tagStats[cleanTag] = {
-            tag: cleanTag,
-            plays: 0,
-            totalPlayMs: 0,
-            lastPlayedAt: 0
-          };
-        }
-        state.tagStats[cleanTag].totalPlayMs = Number(state.tagStats[cleanTag].totalPlayMs || 0) + durationMs;
-        state.tagStats[cleanTag].lastPlayedAt = endedAt;
-      }
-
-      state.logs.unshift(`${stamp} ${active.name}`);
-      for (const tag of Array.isArray(active.tags) ? active.tags : []) {
-        state.logs.unshift(`${stamp} ${tag}`);
-      }
-
-      state.logs = state.logs.slice(0, 1000);
-
       state.pendingEvents.push({
         type: "close",
         sessionId: active.sessionId,
         path: active.path,
         name: active.name,
-        tags: active.tags,
         openedAt: active.startedAt,
         closedAt: endedAt,
         durationMs,
-        reason,
-        stamp
+        reason
       });
 
       rrPlayUpdateTopStats(state);
@@ -689,7 +648,6 @@ document.addEventListener("DOMContentLoaded", () => {
       const meta = gameMeta && typeof gameMeta === "object" ? gameMeta : {};
       const path = String(meta.path || "").trim();
       const name = String(meta.name || path || "Unknown").trim();
-      const tags = Array.isArray(meta.tags) ? meta.tags.map(t => String(t || "").trim()).filter(Boolean) : [];
       const startedAt = Date.now();
       const sessionId = rrPlayCreateSessionId();
       const stamp = rrCleanTimestampString(new Date(startedAt));
@@ -707,18 +665,13 @@ document.addEventListener("DOMContentLoaded", () => {
         sessionId,
         path,
         name,
-        tags,
         startedAt,
         interface: String(meta.interface || ""),
         rTouchMode: meta.rTouchMode || null
       };
 
       state.logs.unshift(`${stamp} ${name}`);
-      for (const tag of tags) {
-        state.logs.unshift(`${stamp} ${tag}`);
-      }
-
-      state.logs = state.logs.slice(0, 1000);
+      state.logs = state.logs.slice(0, 100);
 
       if (!state.gameStats[path]) {
         state.gameStats[path] = {
@@ -733,19 +686,6 @@ document.addEventListener("DOMContentLoaded", () => {
       state.gameStats[path].lastPlayedAt = startedAt;
       state.gameStats[path].name = name;
 
-      for (const tag of tags) {
-        if (!state.tagStats[tag]) {
-          state.tagStats[tag] = {
-            tag,
-            plays: 0,
-            totalPlayMs: 0,
-            lastPlayedAt: 0
-          };
-        }
-        state.tagStats[tag].plays = Number(state.tagStats[tag].plays || 0) + 1;
-        state.tagStats[tag].lastPlayedAt = startedAt;
-      }
-
       rrPlayUpdateTopStats(state);
       rrSavePlayState(state);
 
@@ -754,14 +694,13 @@ document.addEventListener("DOMContentLoaded", () => {
         sessionId,
         path,
         name,
-        tags,
         openedAt: startedAt,
         stamp,
         interface: String(meta.interface || ""),
         rTouchMode: meta.rTouchMode || null
       });
 
-      rrPlayDbg("started session", { path, name, tags, sessionId, stamp });
+      rrPlayDbg("started session", { path, name, sessionId, stamp });
       return sessionId;
     }
 
@@ -775,11 +714,6 @@ document.addEventListener("DOMContentLoaded", () => {
           path: p.mostPlayedGame.path,
           plays: p.mostPlayedGame.plays,
           totalPlayMs: p.mostPlayedGame.totalPlayMs
-        } : null,
-        mostPlayedTag: p.mostPlayedTag ? {
-          tag: p.mostPlayedTag.tag,
-          plays: p.mostPlayedTag.plays,
-          totalPlayMs: p.mostPlayedTag.totalPlayMs
         } : null
       };
       return JSON.stringify(summary);
@@ -806,9 +740,7 @@ document.addEventListener("DOMContentLoaded", () => {
           totalPlays: state.totalPlays,
           totalPlayMs: state.totalPlayMs,
           gameStats: state.gameStats,
-          tagStats: state.tagStats,
-          mostPlayedGame: state.mostPlayedGame,
-          mostPlayedTag: state.mostPlayedTag
+          mostPlayedGame: state.mostPlayedGame
         };
 
         await db.collection("Profiles").doc(docId).set({
@@ -905,7 +837,9 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
 
-      rrRenderTagPicker();
+      if (prefTagsHost && !prefTagsHost.dataset.rrBound) {
+        prefTagsHost.dataset.rrBound = "1";
+      }
 
       if (prefSaveBtn && !prefSaveBtn.dataset.rrBound) {
         prefSaveBtn.dataset.rrBound = "1";
@@ -952,278 +886,11 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         });
       }
+
+      rrRenderTagPicker();
     }
 
     rrBindPrefsUI();
-
-    async function handleSignedOut() {
-      if (rrVerificationPending) return;
-      if (userFullNameSpan) userFullNameSpan.textContent = "";
-      const signedOutView = document.getElementById("auth-container");
-      const signedInView = document.getElementById("user-controls");
-      if (signedOutView && signedInView) {
-        signedOutView.style.display = "block";
-        signedInView.style.display = "none";
-      }
-    }
-
-    async function handleSignedIn(user) {
-      try {
-        if (userFullNameSpan) userFullNameSpan.textContent = user.displayName || "";
-
-        const signedOutView = document.getElementById("auth-container");
-        const signedInView = document.getElementById("user-controls");
-        const userEmailSpan = document.getElementById("user-email");
-        const userUidSpan = document.getElementById("user-uid");
-
-        if (signedOutView && signedInView) {
-          signedOutView.style.display = "none";
-          signedInView.style.display = "block";
-        }
-        if (userEmailSpan) userEmailSpan.textContent = user.email || "";
-        if (userUidSpan) userUidSpan.textContent = user.uid || "";
-
-        await syncProfileDocForUser(user, user.email);
-        await rrRefreshProfileFromCloudIfChanged(user);
-
-        if (window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
-          await window.RRPlay.syncFromCloudIfChanged(user).catch(e => rrWarn("RRPlay sync failed:", e));
-        }
-
-        rrDbg("handleSignedIn complete", {
-          uid: user.uid,
-          email: user.email,
-          verified: user.emailVerified
-        });
-      } catch (e) {
-        rrErr("handleSignedIn error:", e);
-        handleSignedOut();
-      }
-    }
-
-    async function createSignupProfileDoc(user, fullName, emailHint = "") {
-      if (!user) {
-        rrWarn("createSignupProfileDoc: missing user");
-        return false;
-      }
-
-      await waitForAuthReady(user, 6000);
-
-      const email = getEmailForProfile(user, emailHint);
-      if (!email) {
-        rrErr("createSignupProfileDoc: no email found", { user });
-        return false;
-      }
-
-      const docId = profileDocIdForEmail(email, false);
-      const now = firebase.firestore.Timestamp.now();
-      const local = rrGetLocalProfileState();
-
-      return writeProfileDoc(docId, {
-        uid: user.uid,
-        name: fullName || user.displayName || "",
-        email,
-        accountCreated: now,
-        lastSignedIn: now,
-        verified: false,
-        gender: rrCleanGender(local.gender),
-        preferences: {
-          favoriteTags: rrNormalizeTags(local.favoriteTags)
-        }
-      }, "signup");
-    }
-
-    async function syncProfileDocForUser(user, emailHint = "") {
-      if (!user) {
-        rrWarn("syncProfileDocForUser: missing user");
-        return false;
-      }
-
-      await waitForAuthReady(user, 6000);
-
-      const email = getEmailForProfile(user, emailHint);
-      if (!email) {
-        rrErr("syncProfileDocForUser: no email found", { user });
-        return false;
-      }
-
-      const verified = !!user.emailVerified;
-      const docId = profileDocIdForEmail(email, verified);
-      const now = firebase.firestore.Timestamp.now();
-
-      const existing = await getExistingProfileDataForEmail(email).catch(err => {
-        rrWarn("existing profile lookup failed", {
-          email,
-          code: err && err.code,
-          message: err && err.message
-        });
-        return null;
-      });
-
-      if (!existing) {
-        const local = rrGetLocalProfileState();
-        return writeProfileDoc(docId, {
-          uid: user.uid,
-          name: user.displayName || "",
-          email,
-          verified,
-          gender: rrCleanGender(local.gender),
-          preferences: {
-            favoriteTags: rrNormalizeTags(local.favoriteTags)
-          },
-          accountCreated: now,
-          lastSignedIn: now
-        }, "sync-create");
-      }
-
-      return writeProfileDoc(docId, {
-        uid: user.uid,
-        lastSignedIn: now
-      }, "sync-touch");
-    }
-
-    async function migrateProfileDocToVerifiedIfNeeded(user) {
-      if (!user || !user.email || !user.emailVerified) return false;
-
-      const email = rrCleanEmail(user.email);
-      const unverifiedId = profileDocIdForEmail(email, false);
-      const verifiedId = profileDocIdForEmail(email, true);
-
-      rrDbg("migrateProfileDocToVerifiedIfNeeded", { email, unverifiedId, verifiedId });
-
-      try {
-        const unSnap = await db.collection("Profiles").doc(unverifiedId).get();
-        if (!unSnap.exists) {
-          rrDbg("no unverified doc found, syncing verified doc instead");
-          await syncProfileDocForUser(user, email);
-          return true;
-        }
-
-        const data = unSnap.data() || {};
-        const now = firebase.firestore.Timestamp.now();
-
-        const ok = await writeProfileDoc(verifiedId, {
-          ...data,
-          uid: user.uid,
-          email,
-          verified: true,
-          migratedAt: now,
-          lastSignedIn: now
-        }, "migrate-to-verified");
-
-        if (ok) {
-          await db.collection("Profiles").doc(unverifiedId).delete().catch(err => {
-            rrWarn("delete unverified doc failed", {
-              email,
-              code: err && err.code,
-              message: err && err.message
-            });
-          });
-        }
-
-        return ok;
-      } catch (e) {
-        rrErr("migrateProfileDocToVerifiedIfNeeded failed", {
-          email,
-          code: e && e.code,
-          message: e && e.message,
-          err: e
-        });
-        return false;
-      }
-    }
-
-    async function updateProfileLastSaved(user) {
-      if (!user) return false;
-      const email = getEmailForProfile(user);
-      if (!email) {
-        rrErr("updateProfileLastSaved: no email");
-        return false;
-      }
-
-      const docId = profileDocIdForEmail(email, !!user.emailVerified);
-      return writeProfileDoc(docId, {
-        lastSaved: firebase.firestore.Timestamp.now()
-      }, "lastSaved");
-    }
-
-    async function updateProfileLastLoaded(user) {
-      if (!user) return false;
-      const email = getEmailForProfile(user);
-      if (!email) {
-        rrErr("updateProfileLastLoaded: no email");
-        return false;
-      }
-
-      const docId = profileDocIdForEmail(email, !!user.emailVerified);
-      return writeProfileDoc(docId, {
-        lastLoaded: firebase.firestore.Timestamp.now()
-      }, "lastLoaded");
-    }
-
-    window.RRProfilesDebug = {
-      logCurrentUser() {
-        const u = firebase.auth().currentUser;
-        rrDbg("currentUser", {
-          uid: u && u.uid,
-          email: u && u.email,
-          verified: u && u.emailVerified,
-          providerData: u && u.providerData
-        });
-      },
-      logInputs() {
-        rrDbg("inputs", {
-          signinEmail: emailSigninInput && emailSigninInput.value,
-          signupEmail: emailSignupInput && emailSignupInput.value,
-          rrLastAuthEmail
-        });
-      },
-      async testSync() {
-        const u = firebase.auth().currentUser;
-        rrDbg("testSync start");
-        if (!u) return rrWarn("testSync: no current user");
-        const email = getEmailForProfile(u);
-        rrDbg("testSync using email", email);
-        await syncProfileDocForUser(u, email);
-        rrDbg("testSync done");
-      },
-      async testCreateSignupDoc() {
-        const u = firebase.auth().currentUser;
-        rrDbg("testCreateSignupDoc start");
-        if (!u) return rrWarn("testCreateSignupDoc: no current user");
-        const email = getEmailForProfile(u);
-        await createSignupProfileDoc(u, u.displayName || "", email);
-        rrDbg("testCreateSignupDoc done");
-      },
-      async testSaveStamp() {
-        const u = firebase.auth().currentUser;
-        rrDbg("testSaveStamp start");
-        if (!u) return rrWarn("testSaveStamp: no current user");
-        await updateProfileLastSaved(u);
-        rrDbg("testSaveStamp done");
-      },
-      async testLoadStamp() {
-        const u = firebase.auth().currentUser;
-        rrDbg("testLoadStamp start");
-        if (!u) return rrWarn("testLoadStamp: no current user");
-        await updateProfileLastLoaded(u);
-        rrDbg("testLoadStamp done");
-      },
-      async readDocs() {
-        const u = firebase.auth().currentUser;
-        if (!u) return rrWarn("readDocs: no current user");
-        const email = getEmailForProfile(u);
-        rrDbg("readDocs email", email);
-        const a = await db.collection("Profiles").doc(profileDocIdForEmail(email, true)).get().catch(e => ({ exists: false, error: e }));
-        const b = await db.collection("Profiles").doc(profileDocIdForEmail(email, false)).get().catch(e => ({ exists: false, error: e }));
-        rrDbg("verified doc", a && a.exists ? a.data() : null);
-        rrDbg("unverified doc", b && b.exists ? b.data() : null);
-      },
-      get genderText() {
-        return window.RRGenderText;
-      }
-    };
-    window.RRProfiles = window.RRProfilesDebug;
 
     function clearVerifyTimers() {
       if (verifyPoll) { clearInterval(verifyPoll); verifyPoll = null; }
@@ -1701,65 +1368,7 @@ document.addEventListener("DOMContentLoaded", () => {
       rrRenderTagPicker();
     }
 
-    function rrRenderTagPicker() {
-      if (!prefTagsHost) return null;
-
-      let host = document.getElementById("rr-tag-picker");
-      if (host) return host;
-
-      const allTags = Array.isArray(window.RRAllTags) ? window.RRAllTags : [];
-      if (!allTags.length) {
-        rrWarn("No tags found. Keeping textarea fallback.");
-        prefTagsHost.style.display = "block";
-        return null;
-      }
-
-      prefTagsHost.style.display = "none";
-
-      host = document.createElement("div");
-      host.id = "rr-tag-picker";
-      host.style.display = "grid";
-      host.style.gridTemplateColumns = "repeat(auto-fit, minmax(140px, 1fr))";
-      host.style.gap = "8px";
-      host.style.marginTop = "10px";
-      host.style.maxHeight = "260px";
-      host.style.overflow = "auto";
-      host.style.padding = "8px";
-      host.style.border = "1px solid #333";
-      host.style.borderRadius = "8px";
-      host.style.background = "#1f1f1f";
-      host.style.color = "#dedede";
-
-      const title = document.createElement("div");
-      title.style.gridColumn = "1 / -1";
-      title.style.fontWeight = "bold";
-      title.textContent = "Choose your favourite tags";
-      host.appendChild(title);
-
-      for (const tag of allTags) {
-        const label = document.createElement("label");
-        label.style.display = "flex";
-        label.style.alignItems = "center";
-        label.style.gap = "8px";
-        label.style.cursor = "pointer";
-        label.style.userSelect = "none";
-
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.value = tag;
-        cb.dataset.rrTagValue = tag;
-
-        const span = document.createElement("span");
-        span.textContent = tag;
-
-        label.appendChild(cb);
-        label.appendChild(span);
-        host.appendChild(label);
-      }
-
-      prefTagsHost.parentNode.insertBefore(host, prefTagsHost);
-      return host;
-    }
+    rrBindPrefsUI();
 
     async function unifiedAuthHandler(user) {
       rrDbg("auth state changed", {
@@ -2101,7 +1710,7 @@ document.addEventListener("DOMContentLoaded", () => {
   startRRProfiles().catch((e) => {
     rrErr("boot crashed:", e);
   });
-
+  
   // --------- Theme / disguise / r-touch / toolbar JS (id-based) ----------
 const faviconLink         = document.querySelector("link[rel='icon']");
 const shortcutFaviconLink = document.querySelector("link[rel='shortcut icon']");
