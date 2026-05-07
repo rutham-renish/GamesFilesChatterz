@@ -220,13 +220,6 @@
       rTouchMode: null,
       interface: "touch-keyboard"
     },
-    "/games/odd-bot-out/": {
-      name: "Odd Bot Out",
-      description: "Help a little robot escape from a factory by solving puzzles.",
-      tags: ["puzzle", "physics", "adventure"],
-      rTouchMode: null,
-      interface: "touch-keyboard"
-    },
     "/games/ovo/": {
       name: "OvO",
       description: "A fast-paced platformer focused on parkour and movement.",
