@@ -517,11 +517,32 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
+    function rrStamp(date = new Date()) {
+      const pad = (n) => String(n).padStart(2, "0");
+      return `[${pad(date.getHours())}.${pad(date.getMinutes())}.${pad(date.getSeconds())} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}]`;
+    }
+
+    function rrNormalizeLogEntry(entry) {
+      if (entry && typeof entry === "object") {
+        const stamp = String(entry.stamp || "").trim();
+        const game = String(entry.game || entry.name || "").trim();
+        const path = String(entry.path || "").trim();
+        const text = String(entry.text || `${stamp} ${game}`).trim();
+        return { stamp, game, path, text };
+      }
+
+      const raw = String(entry || "").trim();
+      const match = raw.match(/^\[([^\]]+)\]\s*(.*)$/);
+      const stamp = match ? `[${match[1]}]` : "";
+      const game = (match ? match[2] : raw).trim();
+      return { stamp, game, path: "", text: raw };
+    }
+
     function rrNormalizePlayState(raw) {
       const src = raw && typeof raw === "object" ? raw : {};
       return {
         activeSession: src.activeSession && typeof src.activeSession === "object" ? src.activeSession : null,
-        logs: Array.isArray(src.logs) ? src.logs.slice(0, 100) : [],
+        logs: Array.isArray(src.logs) ? src.logs.map(rrNormalizeLogEntry).slice(0, 100) : [],
         totalPlays: Number(src.totalPlays || 0),
         gameStats: src.gameStats && typeof src.gameStats === "object" ? src.gameStats : {},
         mostPlayedGame: src.mostPlayedGame || null,
@@ -575,9 +596,14 @@ document.addEventListener("DOMContentLoaded", () => {
       }, 7000);
     }
 
-    function rrStamp(date = new Date()) {
-      const pad = (n) => String(n).padStart(2, "0");
-      return `[${pad(date.getHours())}.${pad(date.getMinutes())}.${pad(date.getSeconds())} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}]`;
+    function rrPlayQueueEvent(evt) {
+      const state = rrLoadPlayState();
+      state.pendingEvents.push({
+        ...evt,
+        queuedAt: Date.now()
+      });
+      rrSavePlayState(state);
+      rrPlayScheduleFlush();
     }
 
     function rrPlayFinalizeActiveSession(reason = "switch") {
@@ -629,7 +655,12 @@ document.addEventListener("DOMContentLoaded", () => {
         rTouchMode: meta.rTouchMode || null
       };
 
-      state.logs.unshift(`${rrStamp(new Date(startedAt))} ${name}`);
+      state.logs.unshift({
+        stamp: rrStamp(new Date(startedAt)),
+        game: name,
+        path,
+        text: `${rrStamp(new Date(startedAt))} ${name}`
+      });
       state.logs = state.logs.slice(0, 100);
 
       if (!state.gameStats[path]) {
@@ -663,21 +694,11 @@ document.addEventListener("DOMContentLoaded", () => {
       return sessionId;
     }
 
-    function rrPlayQueueEvent(evt) {
-      const state = rrLoadPlayState();
-      state.pendingEvents.push({
-        ...evt,
-        queuedAt: Date.now()
-      });
-      rrSavePlayState(state);
-      rrPlayScheduleFlush();
-    }
-
     function rrPlayComputeCloudSignature(playData) {
       const p = rrNormalizePlayState(playData);
       const summary = {
         totalPlays: p.totalPlays,
-        logs: p.logs,
+        logs: p.logs.map(x => ({ stamp: x.stamp, game: x.game, path: x.path, text: x.text })),
         mostPlayedGame: p.mostPlayedGame ? {
           path: p.mostPlayedGame.path,
           plays: p.mostPlayedGame.plays
@@ -1429,6 +1450,7 @@ document.addEventListener("DOMContentLoaded", () => {
             await migrateProfileDocToVerifiedIfNeeded(user).catch(e => rrWarn("migrateProfileDocToVerifiedIfNeeded signIn", e));
             await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser signIn", e));
             await rrRefreshProfileFromCloudIfChanged(user).catch(e => rrWarn("rrRefreshProfileFromCloudIfChanged signIn", e));
+
             if (window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
               await window.RRPlay.syncFromCloudIfChanged(user).catch(e => rrWarn("RRPlay sync failed:", e));
             }
