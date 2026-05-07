@@ -383,26 +383,6 @@
     }
   };
 
-  function collectAllTagsFromCatalog(catalog) {
-  const tags = new Set();
-
-  for (const game of Object.values(catalog || {})) {
-    if (!game || !Array.isArray(game.tags)) continue;
-    for (const tag of game.tags) {
-      const clean = String(tag || "").trim();
-      if (clean) tags.add(clean);
-    }
-  }
-
-  return Array.from(tags).sort((a, b) =>
-    a.localeCompare(b, undefined, { sensitivity: "base" })
-  );
-}
-
-window.RRGameCatalog = GAME_CATALOG;
-window.RRAllTags = collectAllTagsFromCatalog(GAME_CATALOG);
-console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
-  
   const SITE_KEYWORDS = ["r", "rr", "games", "fun", "web"];
 
   const RR_HEAD_TAGS = [
@@ -423,6 +403,26 @@ console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
     '<script defer src="https://cloud.umami.is/script.js" data-website-id="f493113c-eb84-4958-809a-c84a5c898bf5"></script>',
     '<script src="/rtouch.js"></script>'
   ];
+
+  function collectAllTagsFromCatalog(catalog) {
+    const tags = new Set();
+
+    for (const game of Object.values(catalog || {})) {
+      if (!game || !Array.isArray(game.tags)) continue;
+      for (const tag of game.tags) {
+        const clean = String(tag || "").trim();
+        if (clean) tags.add(clean);
+      }
+    }
+
+    return Array.from(tags).sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: "base" })
+    );
+  }
+
+  window.RRGameCatalog = GAME_CATALOG;
+  window.RRAllTags = collectAllTagsFromCatalog(GAME_CATALOG);
+  console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
 
   function normalizePath(pathname) {
     let path = String(pathname || "/");
@@ -472,8 +472,6 @@ console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
         href: "/logos/RRlogo12.png"
       });
       log("added favicon");
-    } else {
-      log("favicon already exists");
     }
 
     if (!document.querySelector('link[rel="shortcut icon"]')) {
@@ -483,50 +481,36 @@ console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
         type: "image/x-icon"
       });
       log("added shortcut icon");
-    } else {
-      log("shortcut icon already exists");
     }
 
     if (!document.querySelector('meta[name="author"]')) {
       setOrCreateTag("meta", { name: "author", content: "Rutham Renish" });
       log("added author meta");
-    } else {
-      log("author meta already exists");
     }
 
     if (!document.querySelector('meta[name="apple-mobile-web-app-capable"]')) {
       setOrCreateTag("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
       log("added apple-mobile-web-app-capable");
-    } else {
-      log("apple-mobile-web-app-capable already exists");
     }
 
     if (!document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')) {
       setOrCreateTag("meta", { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" });
       log("added status bar style");
-    } else {
-      log("status bar style already exists");
     }
 
     if (!document.querySelector('meta[name="theme-color"]')) {
       setOrCreateTag("meta", { name: "theme-color", content: "#2a2a2a" });
       log("added theme-color");
-    } else {
-      log("theme-color already exists");
     }
 
     if (!document.querySelector('link[rel="apple-touch-icon"]')) {
       setOrCreateTag("link", { rel: "apple-touch-icon", href: "/logos/RRlogo11.jpg" });
       log("added apple-touch-icon");
-    } else {
-      log("apple-touch-icon already exists");
     }
 
     if (!document.querySelector('link[rel="apple-touch-startup-image"]')) {
       setOrCreateTag("link", { rel: "apple-touch-startup-image", href: "/logos/RRlogo12.png" });
       log("added apple-touch-startup-image");
-    } else {
-      log("apple-touch-startup-image already exists");
     }
 
     log("head tag injection complete");
@@ -569,7 +553,7 @@ console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
         resolve();
       });
 
-      script.addEventListener("error", (e) => {
+      script.addEventListener("error", e => {
         err(`failed script #${index}:`, src || "[inline script]", e);
         resolve();
       });
@@ -625,7 +609,8 @@ console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
             log("loaded per-game rtouch script:", rTouchSrc);
             resolve();
           });
-          s.addEventListener("error", (e) => {
+
+          s.addEventListener("error", e => {
             err("failed per-game rtouch script:", rTouchSrc, e);
             resolve();
           });
@@ -664,25 +649,25 @@ console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
     log("keywords set to:", keywordsMeta.content);
   }
 
-  function getAllGamesSorted() {
-    const list = Object.entries(GAME_CATALOG).sort((a, b) => {
-      return String(a[1].name || "").localeCompare(String(b[1].name || ""), undefined, {
-        sensitivity: "base"
-      });
-    });
-    console.log("[LIBRARY]", "sorted games count:", list.length);
-    return list;
+  function getPlayStateSnapshot() {
+    try {
+      if (window.RRPlay && typeof window.RRPlay.getState === "function") {
+        return window.RRPlay.getState() || {};
+      }
+    } catch (e) {
+      warn("RRPlay getState failed:", e);
+    }
+
+    try {
+      return JSON.parse(localStorage.getItem("rr_play_state_v2") || "{}") || {};
+    } catch {
+      return {};
+    }
   }
 
-  function matchesQuery(game, query) {
-    const q = String(query || "").trim().toLowerCase();
-    if (!q) return true;
-
-    const name = String(game.name || "").toLowerCase();
-    const tags = Array.isArray(game.tags) ? game.tags.join(" ").toLowerCase() : "";
-    const desc = String(game.description || "").toLowerCase();
-
-    return name.includes(q) || tags.includes(q) || desc.includes(q);
+  function getRecentGamesForHomepage() {
+    const state = getPlayStateSnapshot();
+    return Array.isArray(state.recentGames) ? state.recentGames : [];
   }
 
   function createGameCard(path, game) {
@@ -705,6 +690,70 @@ console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
     card.appendChild(img);
     card.appendChild(title);
     return card;
+  }
+
+  function renderRecentlyPlayedRow() {
+    const gallery = document.querySelector(".gallery");
+    if (!gallery) return;
+
+    const existing = document.getElementById("rr-recently-played");
+    if (existing) existing.remove();
+
+    const recentGames = getRecentGamesForHomepage().slice(0, 12);
+    if (!recentGames.length) {
+      log("no recent games yet");
+      return;
+    }
+
+    const section = document.createElement("section");
+    section.id = "rr-recently-played";
+    section.className = "rr-home-row";
+
+    const title = document.createElement("h2");
+    title.textContent = "Recently Played";
+    section.appendChild(title);
+
+    const track = document.createElement("div");
+    track.className = "rr-home-row-track";
+
+    for (const entry of recentGames) {
+      const path = String(entry.path || "");
+      const game = GAME_CATALOG[path] || {
+        name: entry.name || "Unknown",
+        description: "",
+        tags: Array.isArray(entry.tags) ? entry.tags : [],
+        rTouchMode: null,
+        interface: "touch-keyboard"
+      };
+
+      if (!path || !game) continue;
+      track.appendChild(createGameCard(path, game));
+    }
+
+    section.appendChild(track);
+    gallery.appendChild(section);
+    log("rendered Recently Played row:", recentGames.length);
+  }
+
+  function matchesQuery(game, query) {
+    const q = String(query || "").trim().toLowerCase();
+    if (!q) return true;
+
+    const name = String(game.name || "").toLowerCase();
+    const tags = Array.isArray(game.tags) ? game.tags.join(" ").toLowerCase() : "";
+    const desc = String(game.description || "").toLowerCase();
+
+    return name.includes(q) || tags.includes(q) || desc.includes(q);
+  }
+
+  function getAllGamesSorted() {
+    const list = Object.entries(GAME_CATALOG).sort((a, b) => {
+      return String(a[1].name || "").localeCompare(String(b[1].name || ""), undefined, {
+        sensitivity: "base"
+      });
+    });
+    console.log("[LIBRARY]", "sorted games count:", list.length);
+    return list;
   }
 
   function ensureLibraryShell() {
@@ -745,7 +794,7 @@ console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
       search = document.createElement("input");
       search.id = "rr-library-search";
       search.type = "search";
-      search.placeholder = "Search games, tags and categories...";
+      search.placeholder = "Search games...";
       search.autocomplete = "off";
       search.spellcheck = false;
       search.style.width = "min(520px, 92%)";
@@ -753,7 +802,6 @@ console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
       search.style.padding = "10px 12px";
       search.style.border = "2px solid #5cc93b";
       search.style.borderRadius = "8px";
-      search.style.boxShadow = "4px 4px #5cc93b";
       search.style.background = "#dedede";
       search.style.color = "#2a2a2a";
       search.style.fontFamily = "inherit";
@@ -876,9 +924,40 @@ console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
       readyState: document.readyState
     });
 
+    renderRecentlyPlayedRow();
     waitForGalleryAndRender().catch(e => {
       console.error("[LIBRARY]", "homepage init failed:", e);
     });
+  }
+
+  function registerGamePlay(game) {
+    if (!game) return;
+
+    const startTracking = () => {
+      if (window.RRPlay && typeof window.RRPlay.startGame === "function") {
+        window.RRPlay.startGame({
+          path: normalizePath(window.location.pathname),
+          name: game.name,
+          tags: Array.isArray(game.tags) ? game.tags : [],
+          interface: game.interface || "",
+          rTouchMode: game.rTouchMode || null
+        });
+        log("play session started for:", game.name);
+        return true;
+      }
+      return false;
+    };
+
+    if (startTracking()) return;
+
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries++;
+      if (startTracking() || tries >= 30) {
+        clearInterval(timer);
+        if (tries >= 30) warn("RRPlay was not ready in time for:", game.name);
+      }
+    }, 100);
   }
 
   async function initGamePage() {
@@ -891,6 +970,7 @@ console.log("[games.js]", "exported RRAllTags:", window.RRAllTags.length);
     injectHeadTags();
     updateHeadForGame(game);
     await injectScripts(game);
+    registerGamePlay(game);
 
     log("game page init finished successfully");
   }
