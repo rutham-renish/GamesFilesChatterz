@@ -130,6 +130,41 @@ document.addEventListener("DOMContentLoaded", () => {
       return String(v || "").trim().toLowerCase();
     }
 
+    function rrCleanGender(v) {
+      const s = String(v || "").trim().toLowerCase();
+      if (s === "male" || s === "female" || s === "unspecified") return s;
+      return "unspecified";
+    }
+
+    function rrGenderText(v) {
+      const g = rrCleanGender(v);
+      if (g === "male") return "Male";
+      if (g === "female") return "Female";
+      return "Unspecified";
+    }
+
+    function rrSetGenderGlobals(gender) {
+      const raw = rrCleanGender(gender);
+      window.RRGenderRaw = raw;
+      window.RRGenderText = rrGenderText(raw);
+    }
+
+    function rrNormalizeTags(value) {
+      if (!Array.isArray(value)) return [];
+      const out = [];
+      const seen = new Set();
+
+      for (const raw of value) {
+        const tag = String(raw || "").trim();
+        if (!tag) continue;
+        if (seen.has(tag)) continue;
+        seen.add(tag);
+        out.push(tag);
+      }
+
+      return out;
+    }
+
     function profileDocIdForEmail(email, verified = false) {
       const e = rrCleanEmail(email);
       if (!e) return null;
@@ -178,6 +213,30 @@ document.addEventListener("DOMContentLoaded", () => {
       const email = fromUser || fromInput;
       rrDbg("getEmailForProfile", { fromUser, fromInput, result: email });
       return email;
+    }
+
+    function rrGetAllTags() {
+      const set = new Set();
+
+      if (Array.isArray(window.RRAllTags)) {
+        for (const raw of window.RRAllTags) {
+          const tag = String(raw || "").trim();
+          if (tag) set.add(tag);
+        }
+      }
+
+      const catalog = window.RRGameCatalog || window.RRGamesCatalog || {};
+      for (const game of Object.values(catalog)) {
+        if (!game || !Array.isArray(game.tags)) continue;
+        for (const raw of game.tags) {
+          const tag = String(raw || "").trim();
+          if (tag) set.add(tag);
+        }
+      }
+
+      return Array.from(set).sort((a, b) =>
+        a.localeCompare(b, undefined, { sensitivity: "base" })
+      );
     }
 
     async function writeProfileDoc(docId, data, label) {
@@ -246,69 +305,12 @@ document.addEventListener("DOMContentLoaded", () => {
       return null;
     }
 
-    function rrCleanGender(v) {
-      const s = String(v || "").trim().toLowerCase();
-      if (s === "male" || s === "female" || s === "unspecified") return s;
-      return "unspecified";
-    }
-
-    function rrGenderText(gender) {
-      const g = rrCleanGender(gender);
-      if (g === "male") return "Male";
-      if (g === "female") return "Female";
-      return "Unspecified";
-    }
-
-    function rrSetGenderGlobals(gender) {
-      const raw = rrCleanGender(gender);
-      window.RRGenderRaw = raw;
-      window.RRGenderText = rrGenderText(raw);
-    }
-
-    function rrNormalizeTags(value) {
-      if (!Array.isArray(value)) return [];
-      const out = [];
-      const seen = new Set();
-      for (const raw of value) {
-        const tag = String(raw || "").trim();
-        if (!tag) continue;
-        if (seen.has(tag)) continue;
-        seen.add(tag);
-        out.push(tag);
-      }
-      return out;
-    }
-
-    function rrGetAllTags() {
-      const sources = [];
-      if (Array.isArray(window.RRAllTags)) sources.push(window.RRAllTags);
-      const catalog = window.RRGameCatalog || window.RRGamesCatalog || {};
-      const derived = [];
-      for (const game of Object.values(catalog)) {
-        if (!game || !Array.isArray(game.tags)) continue;
-        for (const tag of game.tags) derived.push(tag);
-      }
-      sources.push(derived);
-
-      const set = new Set();
-      for (const arr of sources) {
-        for (const raw of arr) {
-          const tag = String(raw || "").trim();
-          if (tag) set.add(tag);
-        }
-      }
-
-      return Array.from(set).sort((a, b) =>
-        a.localeCompare(b, undefined, { sensitivity: "base" })
-      );
-    }
-
     function rrGetLocalProfileState() {
-      const favoriteTagsRaw = localStorage.getItem("rr_preferences");
       let favoriteTags = [];
-      if (favoriteTagsRaw) {
+      const rawPrefs = localStorage.getItem("rr_preferences");
+      if (rawPrefs) {
         try {
-          const parsed = JSON.parse(favoriteTagsRaw);
+          const parsed = JSON.parse(rawPrefs);
           favoriteTags = rrNormalizeTags(parsed && parsed.favoriteTags);
         } catch (_) {}
       }
@@ -324,6 +326,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
       rrSetGenderGlobals(state.gender);
       return state;
+    }
+
+    function rrComputeProfileSignature(state) {
+      const clean = {
+        uid: String(state.uid || ""),
+        email: rrCleanEmail(state.email),
+        name: String(state.name || ""),
+        verified: !!state.verified,
+        gender: rrCleanGender(state.gender),
+        favoriteTags: rrNormalizeTags(state.favoriteTags)
+      };
+      return JSON.stringify(clean);
     }
 
     function rrWriteLocalProfileState(state) {
@@ -342,25 +356,11 @@ document.addEventListener("DOMContentLoaded", () => {
       localStorage.setItem("rr_profile_verified", String(clean.verified));
       localStorage.setItem("rr_profile_gender", clean.gender);
       localStorage.setItem("rr_preferences", JSON.stringify({ favoriteTags: clean.favoriteTags }));
-
-      const sig = rrComputeProfileSignature(clean);
-      localStorage.setItem("rr_profile_signature", sig);
+      localStorage.setItem("rr_profile_signature", rrComputeProfileSignature(clean));
 
       rrSetGenderGlobals(clean.gender);
       rrDbg("local profile state written", clean);
       return clean;
-    }
-
-    function rrComputeProfileSignature(state) {
-      const clean = {
-        uid: String(state.uid || ""),
-        email: rrCleanEmail(state.email),
-        name: String(state.name || ""),
-        verified: !!state.verified,
-        gender: rrCleanGender(state.gender),
-        favoriteTags: rrNormalizeTags(state.favoriteTags)
-      };
-      return JSON.stringify(clean);
     }
 
     function rrGetProfileStateFromCloudData(data, fallbackUser) {
@@ -370,16 +370,16 @@ document.addEventListener("DOMContentLoaded", () => {
         []
       );
 
-      const state = {
+      return {
         uid: String((data && data.uid) || (fallbackUser && fallbackUser.uid) || ""),
         email: rrCleanEmail((data && data.email) || (fallbackUser && fallbackUser.email) || ""),
         name: String((data && data.name) || (fallbackUser && fallbackUser.displayName) || ""),
-        verified: typeof (data && data.verified) === "boolean" ? !!data.verified : !!(fallbackUser && fallbackUser.emailVerified),
+        verified: typeof (data && data.verified) === "boolean"
+          ? !!data.verified
+          : !!(fallbackUser && fallbackUser.emailVerified),
         gender: rrCleanGender((data && data.gender) || "unspecified"),
         favoriteTags
       };
-
-      return state;
     }
 
     function rrApplyProfileStateToUI(state) {
@@ -393,19 +393,21 @@ document.addEventListener("DOMContentLoaded", () => {
       };
 
       if (userFullNameSpan) userFullNameSpan.textContent = clean.name;
-      const emailEl = document.getElementById("user-email");
-      const uidEl = document.getElementById("user-uid");
-      if (emailEl) emailEl.textContent = clean.email;
-      if (uidEl) uidEl.textContent = clean.uid;
+
+      const userEmailSpan = document.getElementById("user-email");
+      const userUidSpan = document.getElementById("user-uid");
+      if (userEmailSpan) userEmailSpan.textContent = clean.email;
+      if (userUidSpan) userUidSpan.textContent = clean.uid;
 
       if (prefGenderSelect) prefGenderSelect.value = clean.gender;
 
       const tagPicker = document.getElementById("rr-tag-picker");
       if (tagPicker) {
-        const checks = tagPicker.querySelectorAll('input[type="checkbox"][data-rr-tag-value]');
-        checks.forEach(cb => {
+        tagPicker.querySelectorAll('input[type="checkbox"][data-rr-tag-value]').forEach(cb => {
           cb.checked = clean.favoriteTags.includes(cb.dataset.rrTagValue);
         });
+      } else if (prefTagsHost) {
+        prefTagsHost.value = clean.favoriteTags.join(", ");
       }
 
       rrSetGenderGlobals(clean.gender);
@@ -413,21 +415,19 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function rrRenderTagPicker() {
-      if (!prefTagsHost) return;
+      if (!prefTagsHost) return null;
 
       let host = document.getElementById("rr-tag-picker");
       if (host) return host;
 
       const allTags = rrGetAllTags();
-      rrDbg("render tag picker, count:", allTags.length);
-
       if (!allTags.length) {
-        rrWarn("no tags found from RRAllTags / RRGameCatalog, keeping textarea fallback");
-        if (prefTagsHost) prefTagsHost.style.display = "block";
+        rrWarn("No tags found. Keeping textarea fallback.");
+        prefTagsHost.style.display = "block";
         return null;
       }
 
-      if (prefTagsHost) prefTagsHost.style.display = "none";
+      prefTagsHost.style.display = "none";
 
       host = document.createElement("div");
       host.id = "rr-tag-picker";
@@ -462,11 +462,11 @@ document.addEventListener("DOMContentLoaded", () => {
         cb.value = tag;
         cb.dataset.rrTagValue = tag;
 
-        const text = document.createElement("span");
-        text.textContent = tag;
+        const span = document.createElement("span");
+        span.textContent = tag;
 
         label.appendChild(cb);
-        label.appendChild(text);
+        label.appendChild(span);
         host.appendChild(label);
       }
 
@@ -597,34 +597,23 @@ document.addEventListener("DOMContentLoaded", () => {
         return nextState;
       }
 
-      rrDbg("profile changed, updating localStorage", {
-        prevSig,
-        nextSig,
-        nextState
-      });
-
+      rrDbg("profile changed, updating localStorage", { prevSig, nextSig, nextState });
       rrWriteLocalProfileState(nextState);
       rrApplyProfileStateToUI(nextState);
       return nextState;
     }
 
-    function rrBuildCloudWriteStateFromUI(user) {
-      const prefs = rrGetPrefsFromUI();
-      return {
-        uid: user.uid,
-        email: user.email || getEmailForProfile(user),
-        name: user.displayName || (userFullNameSpan && userFullNameSpan.textContent) || "",
-        verified: !!user.emailVerified,
-        gender: prefs.gender,
-        favoriteTags: prefs.favoriteTags
-      };
-    }
-
     async function rrSavePrefsToCloud(user) {
       const email = getEmailForProfile(user);
       const docId = profileDocIdForEmail(email, !!user.emailVerified);
-      const ui = rrBuildCloudWriteStateFromUI(user);
-      const now = firebase.firestore.Timestamp.now();
+      const ui = {
+        uid: user.uid,
+        email: user.email || email,
+        name: user.displayName || (userFullNameSpan && userFullNameSpan.textContent) || "",
+        verified: !!user.emailVerified,
+        gender: rrGetPrefsFromUI().gender,
+        favoriteTags: rrGetPrefsFromUI().favoriteTags
+      };
 
       rrDbg("saving prefs to cloud", { docId, ui });
 
@@ -637,7 +626,7 @@ document.addEventListener("DOMContentLoaded", () => {
         preferences: {
           favoriteTags: ui.favoriteTags
         },
-        preferencesUpdatedAt: now
+        preferencesUpdatedAt: firebase.firestore.Timestamp.now()
       }, { merge: true });
 
       rrWriteLocalProfileState(ui);
@@ -693,6 +682,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const cur = firebase.auth().currentUser || userObj;
             if (cur) await cur.sendEmailVerification();
             if (evStatus) evStatus.textContent = "Verification email resent.";
+            rrDbg("verification email resent");
           } catch (e) {
             rrErr("Resend failed:", e);
             if (evStatus) evStatus.textContent = "Resend failed — try again later.";
@@ -797,12 +787,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function handleSignedIn(user) {
       try {
+        if (userFullNameSpan) userFullNameSpan.textContent = user.displayName || "";
+
         const signedOutView = document.getElementById("auth-container");
         const signedInView = document.getElementById("user-controls");
         const userEmailSpan = document.getElementById("user-email");
         const userUidSpan = document.getElementById("user-uid");
 
-        if (userFullNameSpan) userFullNameSpan.textContent = user.displayName || "";
         if (signedOutView && signedInView) {
           signedOutView.style.display = "none";
           signedInView.style.display = "block";
@@ -849,7 +840,7 @@ document.addEventListener("DOMContentLoaded", () => {
         accountCreated: now,
         lastSignedIn: now,
         verified: false,
-        gender: rrCleanGender(local.gender),
+        gender: "unspecified",
         preferences: {
           favoriteTags: rrNormalizeTags(local.favoriteTags)
         }
@@ -1587,137 +1578,3 @@ function myFunction() {
       x.className = "navbar";
     }
   }
-
-(function(){
-  // Only act if inside an iframe and there's a parent (the bookmarklet environment).
-  if (!window.parent || window.parent === window) return;
-
-  // For security you can replace '*' with the exact origin of the host page that will embed the iframe,
-  // but bookmarklets may run on many origins so '*' is used by default:
-  const parentOrigin = '*'; // or 'https://example.com' for stricter checks
-
-  // small debounce + lastSent map to avoid echo loops and spamming
-  const lastSent = new Map(); // key -> lastValueSent
-  const sendQueue = new Map(); // key -> timeoutId
-
-  function safePostToParent(msg) {
-    try {
-      window.parent.postMessage(msg, parentOrigin);
-    } catch (e) {
-      // swallow — parent may not be reachable
-    }
-  }
-
-  // Publish a local change to the parent (outer bookmarklet)
-  function publishLocalChange(key, value) {
-    try {
-      // normalize value to string (localStorage stores strings)
-      let v = value;
-      if (typeof v === 'object' && v !== null) {
-        try { v = JSON.stringify(v); } catch(e){ v = String(v); }
-      } else if (v !== null && v !== undefined) {
-        v = String(v);
-      } else {
-        v = null;
-      }
-
-      // avoid sending duplicates
-      const last = lastSent.get(key);
-      if (last === v) return;
-
-      // tiny debounce: if many writes to same key, coalesce to one
-      if (sendQueue.has(key)) {
-        clearTimeout(sendQueue.get(key));
-      }
-      const t = setTimeout(() => {
-        sendQueue.delete(key);
-        lastSent.set(key, v);
-        safePostToParent({ type: 'localStorageChange', key, value: v });
-      }, 60); // 60ms debounce
-      sendQueue.set(key, t);
-    } catch(e){}
-  }
-
-  // Bulk write helper - apply an object of key->value into localStorage
-  window.__r_ui_applyBulk = function(all) {
-    try {
-      if (!all || typeof all !== 'object') return;
-      for (const k in all) {
-        if (!Object.prototype.hasOwnProperty.call(all, k)) continue;
-        const v = all[k];
-        if (v == null) {
-          try { localStorage.removeItem(k); } catch(e){}
-        } else {
-          try { localStorage.setItem(k, v); } catch(e){}
-        }
-        // update lastSent map so we don't immediately re-publish identical values back out
-        try { lastSent.set(k, v == null ? null : String(v)); } catch(e){}
-      }
-      console.log('R-UI iframe applied bulk storage', all);
-    } catch(e) { console.error(e); }
-  };
-
-  // Listen for incoming messages from parent (outer bookmarklet)
-  window.addEventListener('message', function(ev) {
-    // Optionally restrict by origin:
-    // if (ev.origin !== 'https://therrweb.github.io') return;
-    const msg = ev.data;
-    if (!msg || typeof msg !== 'object') return;
-
-    if (msg.type === 'bulk_init' && msg.all) {
-      // apply everything
-      window.__r_ui_applyBulk(msg.all);
-    } else if (msg.type === 'storage_event') {
-      // single key changed on therrweb -> sync locally
-      try {
-        if (msg.cleared) {
-          localStorage.clear();
-          // update lastSent map to avoid echo
-          lastSent.clear();
-        } else {
-          if (msg.key == null) return;
-          if (msg.newValue == null) {
-            localStorage.removeItem(msg.key);
-            lastSent.set(msg.key, null);
-          } else {
-            localStorage.setItem(msg.key, msg.newValue);
-            lastSent.set(msg.key, String(msg.newValue));
-          }
-        }
-      } catch(e){}
-    } else if (msg.type === 'r_ui_init_state' && msg.value != null) {
-      // backward-compat single-key init
-      try { localStorage.setItem('r_ui_state', msg.value); lastSent.set('r_ui_state', String(msg.value)); } catch(e){}
-    }
-  }, false);
-
-  // Monkey-patch localStorage.setItem/removeItem to publish changes if not already patched
-  (function patchStorage() {
-    try {
-      // detect if we've already patched by checking a symbol
-      if (Storage.prototype.__r_ui_patched) return;
-      const _set = Storage.prototype.setItem;
-      const _remove = Storage.prototype.removeItem;
-
-      Storage.prototype.setItem = function(k, v) {
-        try {
-          _set.call(this, k, v);
-        } catch(e){}
-        // publish, but don't publish keys that belong to your own internal bookkeeping if you want
-        publishLocalChange(k, v);
-      };
-
-      Storage.prototype.removeItem = function(k) {
-        try { _remove.call(this, k); } catch(e){}
-        publishLocalChange(k, null);
-      };
-
-      // mark patched to prevent double-patch
-      try { Storage.prototype.__r_ui_patched = true; } catch(e){}
-    } catch(e) { console.warn('R-UI: storage patch failed', e); }
-  })();
-
-  // Also expose a function your app can call instead of relying on patched storage
-  window.__r_ui_publishChange = publishLocalChange;
-
-})();
