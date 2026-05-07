@@ -659,15 +659,10 @@
     }
 
     try {
-      return JSON.parse(localStorage.getItem("rr_play_state_v2") || "{}") || {};
+      return JSON.parse(localStorage.getItem("rr_play_state_v3") || "{}") || {};
     } catch {
       return {};
     }
-  }
-
-  function getRecentGamesForHomepage() {
-    const state = getPlayStateSnapshot();
-    return Array.isArray(state.recentGames) ? state.recentGames : [];
   }
 
   function createGameCard(path, game) {
@@ -692,87 +687,106 @@
     return card;
   }
 
-  function renderRecentlyPlayedRow() {
-    const gallery = document.querySelector(".gallery");
-    if (!gallery) return;
+  function renderMainView() {
+    const main = document.getElementById("rr-main-view");
+    if (!main) return;
 
-    const existing = document.getElementById("rr-recently-played");
-    if (existing) existing.remove();
+    main.innerHTML = "";
 
-    const recentGames = getRecentGamesForHomepage().slice(0, 12);
-    if (!recentGames.length) {
-      log("no recent games yet");
-      return;
-    }
+    const empty = document.createElement("div");
+    empty.style.padding = "18px 8px";
+    empty.style.width = "100%";
 
-    const section = document.createElement("section");
-    section.id = "rr-recently-played";
-    section.className = "rr-home-row";
+    const text = document.createElement("p");
+    text.textContent = "Rows will appear here.";
+    text.style.color = "#dedede";
+    text.style.margin = "0";
+    empty.appendChild(text);
 
-    const title = document.createElement("h2");
-    title.textContent = "Recently Played";
-    section.appendChild(title);
-
-    const track = document.createElement("div");
-    track.className = "rr-home-row-track";
-
-    for (const entry of recentGames) {
-      const path = String(entry.path || "");
-      const game = GAME_CATALOG[path] || {
-        name: entry.name || "Unknown",
-        description: "",
-        tags: Array.isArray(entry.tags) ? entry.tags : [],
-        rTouchMode: null,
-        interface: "touch-keyboard"
-      };
-
-      if (!path || !game) continue;
-      track.appendChild(createGameCard(path, game));
-    }
-
-    section.appendChild(track);
-    gallery.appendChild(section);
-    log("rendered Recently Played row:", recentGames.length);
+    main.appendChild(empty);
+    log("rendered empty main view");
   }
 
-  function matchesQuery(game, query) {
-    const q = String(query || "").trim().toLowerCase();
-    if (!q) return true;
-
-    const name = String(game.name || "").toLowerCase();
-    const tags = Array.isArray(game.tags) ? game.tags.join(" ").toLowerCase() : "";
-    const desc = String(game.description || "").toLowerCase();
-
-    return name.includes(q) || tags.includes(q) || desc.includes(q);
-  }
-
-  function getAllGamesSorted() {
-    const list = Object.entries(GAME_CATALOG).sort((a, b) => {
-      return String(a[1].name || "").localeCompare(String(b[1].name || ""), undefined, {
-        sensitivity: "base"
-      });
-    });
-    console.log("[LIBRARY]", "sorted games count:", list.length);
-    return list;
-  }
-
-  function ensureLibraryShell() {
+  function ensureHomepageShell() {
     const gallery = document.querySelector(".gallery");
     console.log("[LIBRARY]", "checking gallery element:", !!gallery);
 
     if (!gallery) return null;
 
-    let libraryRoot = document.getElementById("rr-library-root");
-    if (!libraryRoot) {
-      libraryRoot = document.createElement("div");
-      libraryRoot.id = "rr-library-root";
-      libraryRoot.style.width = "100%";
-      libraryRoot.style.display = "flex";
-      libraryRoot.style.flexDirection = "column";
-      libraryRoot.style.alignItems = "center";
-      libraryRoot.style.gap = "12px";
-      gallery.appendChild(libraryRoot);
-      console.log("[LIBRARY]", "created #rr-library-root");
+    let shell = document.getElementById("rr-home-shell");
+    if (!shell) {
+      shell = document.createElement("div");
+      shell.id = "rr-home-shell";
+      shell.style.width = "100%";
+      shell.style.display = "flex";
+      shell.style.flexDirection = "column";
+      shell.style.alignItems = "center";
+      shell.style.gap = "10px";
+      gallery.appendChild(shell);
+      console.log("[LIBRARY]", "created #rr-home-shell");
+    }
+
+    let tabs = document.getElementById("rr-home-tabs");
+    if (!tabs) {
+      tabs = document.createElement("div");
+      tabs.id = "rr-home-tabs";
+      tabs.style.display = "flex";
+      tabs.style.justifyContent = "space-between";
+      tabs.style.alignItems = "center";
+      tabs.style.width = "100%";
+      tabs.style.margin = "4px 0 10px";
+      tabs.style.borderBottom = "1px solid rgba(65,147,201,0.6)";
+      shell.appendChild(tabs);
+      console.log("[LIBRARY]", "created tabs");
+    }
+
+    let mainTab = document.getElementById("rr-tab-main");
+    if (!mainTab) {
+      mainTab = document.createElement("button");
+      mainTab.id = "rr-tab-main";
+      mainTab.type = "button";
+      mainTab.textContent = "Our Games";
+      mainTab.style.background = "none";
+      mainTab.style.border = "none";
+      mainTab.style.padding = "8px 0";
+      mainTab.style.fontFamily = "inherit";
+      mainTab.style.fontSize = "18px";
+      mainTab.style.cursor = "pointer";
+      tabs.appendChild(mainTab);
+    }
+
+    let libTab = document.getElementById("rr-tab-library");
+    if (!libTab) {
+      libTab = document.createElement("button");
+      libTab.id = "rr-tab-library";
+      libTab.type = "button";
+      libTab.textContent = "Game Library";
+      libTab.style.background = "none";
+      libTab.style.border = "none";
+      libTab.style.padding = "8px 0";
+      libTab.style.fontFamily = "inherit";
+      libTab.style.fontSize = "18px";
+      libTab.style.cursor = "pointer";
+      tabs.appendChild(libTab);
+    }
+
+    let mainView = document.getElementById("rr-main-view");
+    if (!mainView) {
+      mainView = document.createElement("div");
+      mainView.id = "rr-main-view";
+      mainView.style.width = "100%";
+      shell.appendChild(mainView);
+      console.log("[LIBRARY]", "created main view");
+    }
+
+    let libraryView = document.getElementById("rr-library-view");
+    if (!libraryView) {
+      libraryView = document.createElement("div");
+      libraryView.id = "rr-library-view";
+      libraryView.style.width = "100%";
+      libraryView.style.display = "none";
+      shell.appendChild(libraryView);
+      console.log("[LIBRARY]", "created library view");
     }
 
     let controls = document.getElementById("rr-library-controls");
@@ -785,8 +799,9 @@
       controls.style.gap = "12px";
       controls.style.flexWrap = "wrap";
       controls.style.width = "100%";
-      libraryRoot.appendChild(controls);
-      console.log("[LIBRARY]", "created #rr-library-controls");
+      controls.style.margin = "8px 0 14px";
+      libraryView.appendChild(controls);
+      console.log("[LIBRARY]", "created search controls");
     }
 
     let search = document.getElementById("rr-library-search");
@@ -832,17 +847,53 @@
       grid.style.flexWrap = "wrap";
       grid.style.width = "100%";
       grid.style.marginTop = "8px";
-      libraryRoot.appendChild(grid);
+      libraryView.appendChild(grid);
       console.log("[LIBRARY]", "created grid");
     }
 
-    return { gallery, libraryRoot, controls, search, count, grid };
+    function setTabState(active) {
+      if (active === "main") {
+        mainTab.style.color = "#5cc93b";
+        mainTab.style.fontWeight = "bold";
+        libTab.style.color = "#4193c9";
+        libTab.style.fontWeight = "normal";
+        mainView.style.display = "block";
+        libraryView.style.display = "none";
+      } else {
+        mainTab.style.color = "#4193c9";
+        mainTab.style.fontWeight = "normal";
+        libTab.style.color = "#5cc93b";
+        libTab.style.fontWeight = "bold";
+        mainView.style.display = "none";
+        libraryView.style.display = "block";
+      }
+    }
+
+    if (!mainTab.dataset.rrBound) {
+      mainTab.dataset.rrBound = "1";
+      mainTab.addEventListener("click", () => {
+        console.log("[LIBRARY]", "main tab clicked");
+        setTabState("main");
+      });
+    }
+
+    if (!libTab.dataset.rrBound) {
+      libTab.dataset.rrBound = "1";
+      libTab.addEventListener("click", () => {
+        console.log("[LIBRARY]", "library tab clicked");
+        setTabState("library");
+      });
+    }
+
+    setTabState("main");
+
+    return { shell, tabs, mainTab, libTab, mainView, libraryView, controls, search, count, grid };
   }
 
-  function renderAppLibrary() {
-    console.log("[LIBRARY]", "renderAppLibrary start");
+  function renderLibraryView() {
+    console.log("[LIBRARY]", "renderLibraryView start");
 
-    const ui = ensureLibraryShell();
+    const ui = ensureHomepageShell();
     if (!ui) {
       console.warn("[LIBRARY]", "gallery not found, cannot render library yet");
       return false;
@@ -889,25 +940,8 @@
     }
 
     draw();
-    console.log("[LIBRARY]", "renderAppLibrary done");
+    console.log("[LIBRARY]", "renderLibraryView done");
     return true;
-  }
-
-  async function waitForGalleryAndRender(timeoutMs = 8000) {
-    console.log("[LIBRARY]", "waitForGalleryAndRender start", { timeoutMs });
-
-    const start = Date.now();
-    while (Date.now() - start < timeoutMs) {
-      const ok = renderAppLibrary();
-      if (ok) {
-        console.log("[LIBRARY]", "library rendered successfully");
-        return true;
-      }
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-
-    console.error("[LIBRARY]", "timed out waiting for gallery");
-    return false;
   }
 
   let __rrHomeInitStarted = false;
@@ -924,40 +958,45 @@
       readyState: document.readyState
     });
 
-    renderRecentlyPlayedRow();
-    waitForGalleryAndRender().catch(e => {
-      console.error("[LIBRARY]", "homepage init failed:", e);
-    });
+    renderMainView();
+    renderLibraryView();
+
+    console.log("[LIBRARY]", "homepage init finished");
   }
 
-  function registerGamePlay(game) {
+  function rrFormatStamp(date = new Date()) {
+    const pad = (n) => String(n).padStart(2, "0");
+    const hh = pad(date.getHours());
+    const mm = pad(date.getMinutes());
+    const ss = pad(date.getSeconds());
+    const dd = pad(date.getDate());
+    const mo = pad(date.getMonth() + 1);
+    const yyyy = date.getFullYear();
+    return `[${hh}.${mm}.${ss} ${dd}.${mo}.${yyyy}]`;
+  }
+
+  function rrSafeLoadPlayState() {
+    try {
+      return (window.RRPlay && typeof window.RRPlay.getState === "function")
+        ? window.RRPlay.getState()
+        : JSON.parse(localStorage.getItem("rr_play_state_v3") || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  function rrGameHasStarted(game) {
     if (!game) return;
-
-    const startTracking = () => {
-      if (window.RRPlay && typeof window.RRPlay.startGame === "function") {
-        window.RRPlay.startGame({
-          path: normalizePath(window.location.pathname),
-          name: game.name,
-          tags: Array.isArray(game.tags) ? game.tags : [],
-          interface: game.interface || "",
-          rTouchMode: game.rTouchMode || null
-        });
-        log("play session started for:", game.name);
-        return true;
-      }
-      return false;
-    };
-
-    if (startTracking()) return;
-
-    let tries = 0;
-    const timer = setInterval(() => {
-      tries++;
-      if (startTracking() || tries >= 30) {
-        clearInterval(timer);
-        if (tries >= 30) warn("RRPlay was not ready in time for:", game.name);
-      }
-    }, 100);
+    if (window.RRPlay && typeof window.RRPlay.startGame === "function") {
+      window.RRPlay.startGame({
+        path: normalizePath(window.location.pathname),
+        name: game.name,
+        tags: Array.isArray(game.tags) ? game.tags : [],
+        interface: game.interface || "",
+        rTouchMode: game.rTouchMode || null
+      });
+      log("play session started for:", game.name);
+    }
   }
 
   async function initGamePage() {
@@ -970,7 +1009,7 @@
     injectHeadTags();
     updateHeadForGame(game);
     await injectScripts(game);
-    registerGamePlay(game);
+    rrGameHasStarted(game);
 
     log("game page init finished successfully");
   }
@@ -997,5 +1036,26 @@
     });
   } else {
     init().catch(e => err("init failed:", e));
+  }
+
+  function matchesQuery(game, query) {
+    const q = String(query || "").trim().toLowerCase();
+    if (!q) return true;
+
+    const name = String(game.name || "").toLowerCase();
+    const tags = Array.isArray(game.tags) ? game.tags.join(" ").toLowerCase() : "";
+    const desc = String(game.description || "").toLowerCase();
+
+    return name.includes(q) || tags.includes(q) || desc.includes(q);
+  }
+
+  function getAllGamesSorted() {
+    const list = Object.entries(GAME_CATALOG).sort((a, b) => {
+      return String(a[1].name || "").localeCompare(String(b[1].name || ""), undefined, {
+        sensitivity: "base"
+      });
+    });
+    console.log("[LIBRARY]", "sorted games count:", list.length);
+    return list;
   }
 })();
