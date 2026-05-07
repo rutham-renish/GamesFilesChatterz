@@ -1,4 +1,4 @@
-// ---------------- auth, signup/signin, delete, save/load, signout (account features + Profiles) ----------------
+// script.js
 document.addEventListener("DOMContentLoaded", () => {
   if (localStorage.getItem("r-touch") === null) localStorage.setItem("r-touch", "on");
 
@@ -754,6 +754,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
             try { await migrateProfileDocToVerifiedIfNeeded(cur); } catch (e) { rrWarn("migrate after verify failed", e); }
             try { await syncProfileDocForUser(cur); } catch (e) { rrWarn("sync after verify failed", e); }
+            try { await rrRefreshProfileFromCloudIfChanged(cur); } catch (e) { rrWarn("profile refresh after verify failed", e); }
+            if (window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
+              try { await window.RRPlay.syncFromCloudIfChanged(cur); } catch (e) { rrWarn("play sync after verify failed", e); }
+            }
 
             if (evStatus) evStatus.textContent = "Verified — redirecting...";
             sessionStorage.removeItem("rr_just_signed_up");
@@ -804,6 +808,10 @@ document.addEventListener("DOMContentLoaded", () => {
         await syncProfileDocForUser(user, user.email);
         await rrRefreshProfileFromCloudIfChanged(user);
 
+        if (window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
+          await window.RRPlay.syncFromCloudIfChanged(user).catch(e => rrWarn("RRPlay sync failed:", e));
+        }
+
         rrDbg("handleSignedIn complete", {
           uid: user.uid,
           email: user.email,
@@ -840,7 +848,7 @@ document.addEventListener("DOMContentLoaded", () => {
         accountCreated: now,
         lastSignedIn: now,
         verified: false,
-        gender: "unspecified",
+        gender: rrCleanGender(local.gender),
         preferences: {
           favoriteTags: rrNormalizeTags(local.favoriteTags)
         }
@@ -1040,8 +1048,11 @@ document.addEventListener("DOMContentLoaded", () => {
     window.RRProfiles = window.RRProfilesDebug;
 
     function rrBindPrefsUI() {
+      rrSetGenderGlobals("unspecified");
+
       if (prefGenderSelect && !prefGenderSelect.dataset.rrBound) {
         prefGenderSelect.dataset.rrBound = "1";
+        prefGenderSelect.value = prefGenderSelect.value || "unspecified";
         prefGenderSelect.addEventListener("change", () => {
           rrSetGenderGlobals(prefGenderSelect.value);
         });
@@ -1141,7 +1152,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
-    // ---------- SIGN UP ----------
     if (signUpBtn) {
       signUpBtn.addEventListener("click", async () => {
         const fullName = (nameSignupInput && nameSignupInput.value || "").trim();
@@ -1224,6 +1234,9 @@ document.addEventListener("DOMContentLoaded", () => {
             await migrateProfileDocToVerifiedIfNeeded(user).catch(e => rrWarn("migrateProfileDocToVerifiedIfNeeded signIn", e));
             await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser signIn", e));
             await rrRefreshProfileFromCloudIfChanged(user).catch(e => rrWarn("rrRefreshProfileFromCloudIfChanged signIn", e));
+            if (window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
+              await window.RRPlay.syncFromCloudIfChanged(user).catch(e => rrWarn("RRPlay sync failed:", e));
+            }
 
             rrVerificationPending = false;
 
