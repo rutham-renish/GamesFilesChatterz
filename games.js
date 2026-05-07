@@ -382,7 +382,7 @@
       interface: "touch-keyboard"
     }
   };
-  
+
   const SITE_KEYWORDS = ["r", "rr", "games", "fun", "web"];
 
   const RR_HEAD_TAGS = [
@@ -887,7 +887,6 @@
 
   function rrBuildTagRowData(taste) {
     const allTags = rrGetAllTags();
-    const usedLatest = new Set();
 
     const rankedTags = allTags.map(tag => {
       const games = Object.entries(GAME_CATALOG)
@@ -1203,7 +1202,6 @@
       .map(([path, game]) => createGameCard(path, game));
 
     const recentCards = rrGetRecentGames(10).map(({ path, game }) => createGameCard(path, game));
-
     const forYouCards = rrPickForYouGames(taste, 15).map(({ path, game }) => createGameCard(path, game));
 
     const sectionList = [];
