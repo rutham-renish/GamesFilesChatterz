@@ -34,6 +34,8 @@ body {
   width: 100%;
 }
 
+
+
 .game-thumbnail {
   width: 200px;
   cursor: pointer;
@@ -73,6 +75,41 @@ body {
   -webkit-user-select: none;
   -moz-user-select: none;
   -ms-user-select: none;
+}
+
+#rr-recently-played {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.rr-home-row {
+  width: 100%;
+}
+
+.rr-home-row h2 {
+  width: 100%;
+  text-align: left;
+  margin: 0 0 8px;
+  padding-left: 6px;
+}
+
+.rr-home-row-track {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  width: 100%;
+  padding: 6px 6px 10px;
+  box-sizing: border-box;
+}
+
+.rr-home-row-track .game-thumbnail {
+  flex: 0 0 auto;
+}
+
+.rr-home-row-track .game-thumbnail img {
+  width: 160px;
+  height: 160px;
 }
 
 #fullscreenIframe {
