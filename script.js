@@ -381,7 +381,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (prefGenderSelect) prefGenderSelect.value = clean.gender;
 
-      if (prefTagsHost) {
+      const tagPicker = document.getElementById("rr-tag-picker");
+      if (tagPicker) {
+        tagPicker.querySelectorAll('input[type="checkbox"][data-rr-tag-value]').forEach(cb => {
+          cb.checked = clean.favoriteTags.includes(cb.dataset.rrTagValue);
+        });
+      } else if (prefTagsHost) {
         prefTagsHost.value = clean.favoriteTags.join(", ");
       }
 
@@ -392,18 +397,79 @@ document.addEventListener("DOMContentLoaded", () => {
     function rrRenderTagPicker() {
       if (!prefTagsHost) return null;
 
-      prefTagsHost.style.display = "block";
-      return prefTagsHost;
+      const allTags = Array.isArray(window.RRAllTags) ? window.RRAllTags : [];
+      const existing = document.getElementById("rr-tag-picker");
+
+      if (!allTags.length) {
+        if (existing) existing.remove();
+        prefTagsHost.style.display = "block";
+        return null;
+      }
+
+      prefTagsHost.style.display = "none";
+
+      if (existing) existing.remove();
+
+      const host = document.createElement("div");
+      host.id = "rr-tag-picker";
+      host.style.display = "grid";
+      host.style.gridTemplateColumns = "repeat(auto-fit, minmax(140px, 1fr))";
+      host.style.gap = "8px";
+      host.style.marginTop = "10px";
+      host.style.maxHeight = "260px";
+      host.style.overflow = "auto";
+      host.style.padding = "8px";
+      host.style.border = "1px solid #333";
+      host.style.borderRadius = "8px";
+      host.style.background = "#1f1f1f";
+      host.style.color = "#dedede";
+
+      const title = document.createElement("div");
+      title.style.gridColumn = "1 / -1";
+      title.style.fontWeight = "bold";
+      title.textContent = "Choose your favourite tags";
+      host.appendChild(title);
+
+      for (const tag of allTags) {
+        const label = document.createElement("label");
+        label.style.display = "flex";
+        label.style.alignItems = "center";
+        label.style.gap = "8px";
+        label.style.cursor = "pointer";
+        label.style.userSelect = "none";
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.value = tag;
+        cb.dataset.rrTagValue = tag;
+
+        const span = document.createElement("span");
+        span.textContent = tag;
+
+        label.appendChild(cb);
+        label.appendChild(span);
+        host.appendChild(label);
+      }
+
+      prefTagsHost.parentNode.insertBefore(host, prefTagsHost);
+      return host;
     }
 
     function rrGetPrefsFromUI() {
       const gender = rrCleanGender(prefGenderSelect ? prefGenderSelect.value : "unspecified");
-      const favoriteTags = prefTagsHost
-        ? String(prefTagsHost.value || "")
-            .split(/[\n,]/g)
-            .map(s => s.trim())
-            .filter(Boolean)
-        : [];
+      const tagPicker = document.getElementById("rr-tag-picker");
+
+      let favoriteTags = [];
+      if (tagPicker) {
+        favoriteTags = Array.from(
+          tagPicker.querySelectorAll('input[type="checkbox"][data-rr-tag-value]:checked')
+        ).map(cb => cb.dataset.rrTagValue);
+      } else if (prefTagsHost) {
+        favoriteTags = String(prefTagsHost.value || "")
+          .split(/[\n,]/g)
+          .map(s => s.trim())
+          .filter(Boolean);
+      }
 
       const clean = {
         gender,
@@ -913,6 +979,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       rrRenderTagPicker();
+      rrApplyProfileStateToUI(rrGetLocalProfileState());
     }
 
     rrBindPrefsUI();
