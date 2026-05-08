@@ -399,7 +399,8 @@
     '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
     '<meta name="theme-color" content="#2a2a2a">',
     '<link rel="apple-touch-icon" href="/logos/RRlogo11.jpg">',
-    '<link rel="apple-touch-startup-image" href="/logos/RRlogo12.png">'
+    '<link rel="apple-touch-startup-image" href="/logos/RRlogo12.png">',
+    '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">'
   ];
 
   const RR_SCRIPT_TAGS = [
@@ -445,6 +446,281 @@
     }
     parent.appendChild(el);
     return el;
+  }
+
+  function rrEnsureFontAwesome() {
+    if (!document.querySelector('link[href*="font-awesome"], link[href*="fontawesome"]')) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css";
+      document.head.appendChild(link);
+      console.log("[LIBRARY]", "Font Awesome injected");
+    }
+  }
+
+  function rrMakeBadge(iconClass, labelText) {
+    const badge = document.createElement("span");
+    badge.style.display = "inline-flex";
+    badge.style.alignItems = "center";
+    badge.style.gap = "6px";
+    badge.style.padding = "6px 10px";
+    badge.style.border = "1px solid rgba(92, 201, 59, 0.7)";
+    badge.style.borderRadius = "999px";
+    badge.style.background = "#1f1f1f";
+    badge.style.color = "#dedede";
+    badge.style.fontSize = "14px";
+
+    const icon = document.createElement("i");
+    icon.className = iconClass;
+
+    const text = document.createElement("span");
+    text.textContent = labelText;
+
+    badge.appendChild(icon);
+    badge.appendChild(text);
+    return badge;
+  }
+
+  function rrGetInterfaceBadges(game) {
+    const badges = [];
+    const iface = String(game.interface || "").toLowerCase();
+
+    if (iface === "touch" || iface === "touch-keyboard") {
+      badges.push({ icon: "fa-solid fa-hand", text: "Touch" });
+    }
+
+    if (iface === "keyboard" || iface === "touch-keyboard") {
+      badges.push({ icon: "fa-solid fa-computer-mouse", text: "Keyboard" });
+    }
+
+    if (game.rTouchMode) {
+      badges.push({ icon: "fa-solid fa-hand-sparkles", text: "R-Touch" });
+    }
+
+    return badges;
+  }
+
+  function rrBuildBadgesRow(game) {
+    const row = document.createElement("div");
+    row.style.display = "flex";
+    row.style.flexWrap = "wrap";
+    row.style.gap = "8px";
+    row.style.marginTop = "10px";
+
+    const badges = rrGetInterfaceBadges(game);
+    for (const item of badges) {
+      row.appendChild(rrMakeBadge(item.icon, item.text));
+    }
+
+    return row;
+  }
+
+  function rrEnsureGameInfoModal() {
+    if (document.getElementById("rr-game-info-modal")) return;
+
+    const modal = document.createElement("div");
+    modal.id = "rr-game-info-modal";
+    modal.style.position = "fixed";
+    modal.style.inset = "0";
+    modal.style.width = "100vw";
+    modal.style.height = "100vh";
+    modal.style.display = "none";
+    modal.style.alignItems = "stretch";
+    modal.style.justifyContent = "stretch";
+    modal.style.background = "#2a2a2a";
+    modal.style.zIndex = "99999";
+    modal.style.padding = "0";
+    modal.style.boxSizing = "border-box";
+    modal.style.overflow = "hidden";
+
+    const panel = document.createElement("div");
+    panel.style.width = "100%";
+    panel.style.height = "100%";
+    panel.style.overflow = "auto";
+    panel.style.background = "#2a2a2a";
+    panel.style.color = "#dedede";
+    panel.style.border = "none";
+    panel.style.boxShadow = "none";
+    panel.style.borderRadius = "0";
+    panel.style.padding = "18px";
+    panel.style.boxSizing = "border-box";
+    panel.style.position = "relative";
+    panel.style.display = "flex";
+    panel.style.flexDirection = "column";
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.textContent = "×";
+    closeBtn.style.position = "absolute";
+    closeBtn.style.top = "12px";
+    closeBtn.style.right = "14px";
+    closeBtn.style.width = "44px";
+    closeBtn.style.height = "44px";
+    closeBtn.style.border = "none";
+    closeBtn.style.borderRadius = "10px";
+    closeBtn.style.background = "#5cc93b";
+    closeBtn.style.color = "#2a2a2a";
+    closeBtn.style.fontSize = "28px";
+    closeBtn.style.lineHeight = "44px";
+    closeBtn.style.cursor = "pointer";
+    closeBtn.style.fontFamily = "inherit";
+    closeBtn.style.zIndex = "2";
+
+    const body = document.createElement("div");
+    body.id = "rr-game-info-body";
+    body.style.display = "flex";
+    body.style.flex = "1 1 auto";
+    body.style.flexWrap = "wrap";
+    body.style.gap = "18px";
+    body.style.alignItems = "stretch";
+    body.style.marginTop = "14px";
+    body.style.minHeight = "0";
+
+    const left = document.createElement("div");
+    left.style.flex = "1 1 340px";
+    left.style.display = "flex";
+    left.style.alignItems = "center";
+    left.style.justifyContent = "center";
+    left.style.minHeight = "0";
+
+    const img = document.createElement("img");
+    img.id = "rr-game-info-image";
+    img.style.width = "100%";
+    img.style.maxWidth = "520px";
+    img.style.maxHeight = "80vh";
+    img.style.aspectRatio = "1 / 1";
+    img.style.objectFit = "cover";
+    img.style.borderRadius = "12px";
+    img.style.border = "2px solid #5cc93b";
+    img.style.boxShadow = "4px 4px #5cc93b";
+    img.alt = "";
+
+    left.appendChild(img);
+
+    const right = document.createElement("div");
+    right.style.flex = "1 1 420px";
+    right.style.display = "flex";
+    right.style.flexDirection = "column";
+    right.style.gap = "14px";
+    right.style.minWidth = "280px";
+    right.style.minHeight = "0";
+
+    const title = document.createElement("div");
+    title.id = "rr-game-info-title";
+    title.style.fontSize = "34px";
+    title.style.fontWeight = "bold";
+    title.style.lineHeight = "1.1";
+
+    const tags = document.createElement("div");
+    tags.id = "rr-game-info-tags";
+    tags.style.display = "flex";
+    tags.style.flexWrap = "wrap";
+    tags.style.gap = "8px";
+
+    const badges = document.createElement("div");
+    badges.id = "rr-game-info-badges";
+
+    const desc = document.createElement("div");
+    desc.id = "rr-game-info-desc";
+    desc.style.fontSize = "17px";
+    desc.style.lineHeight = "1.5";
+
+    const launchBtn = document.createElement("button");
+    launchBtn.type = "button";
+    launchBtn.id = "rr-game-info-launch";
+    launchBtn.textContent = "Launch";
+    launchBtn.style.marginTop = "auto";
+    launchBtn.style.padding = "12px 18px";
+    launchBtn.style.border = "2px solid #5cc93b";
+    launchBtn.style.borderRadius = "10px";
+    launchBtn.style.background = "#5cc93b";
+    launchBtn.style.color = "#2a2a2a";
+    launchBtn.style.fontSize = "18px";
+    launchBtn.style.fontWeight = "bold";
+    launchBtn.style.cursor = "pointer";
+    launchBtn.style.fontFamily = "inherit";
+
+    right.appendChild(title);
+    right.appendChild(tags);
+    right.appendChild(badges);
+    right.appendChild(desc);
+    right.appendChild(launchBtn);
+
+    panel.appendChild(closeBtn);
+    panel.appendChild(body);
+    body.appendChild(left);
+    body.appendChild(right);
+
+    modal.appendChild(panel);
+    document.body.appendChild(modal);
+
+    function closeModal() {
+      modal.style.display = "none";
+      document.body.style.overflow = "";
+    }
+
+    closeBtn.addEventListener("click", closeModal);
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeModal();
+    });
+  }
+
+  function rrOpenGameInfo(path, game) {
+    const modal = document.getElementById("rr-game-info-modal");
+    if (!modal) return;
+
+    const img = document.getElementById("rr-game-info-image");
+    const title = document.getElementById("rr-game-info-title");
+    const tags = document.getElementById("rr-game-info-tags");
+    const badges = document.getElementById("rr-game-info-badges");
+    const desc = document.getElementById("rr-game-info-desc");
+    const launchBtn = document.getElementById("rr-game-info-launch");
+
+    if (img) {
+      img.src = `${path}logo.png`;
+      img.alt = game.name;
+    }
+
+    if (title) title.textContent = game.name;
+
+    if (tags) {
+      tags.innerHTML = "";
+      for (const tag of Array.isArray(game.tags) ? game.tags : []) {
+        const pill = document.createElement("span");
+        pill.textContent = tag;
+        pill.style.display = "inline-flex";
+        pill.style.alignItems = "center";
+        pill.style.padding = "6px 10px";
+        pill.style.borderRadius = "999px";
+        pill.style.background = "#1f1f1f";
+        pill.style.border = "1px solid rgba(65, 147, 201, 0.7)";
+        pill.style.color = "#dedede";
+        tags.appendChild(pill);
+      }
+    }
+
+    if (badges) {
+      badges.innerHTML = "";
+      const row = rrBuildBadgesRow(game);
+      badges.appendChild(row);
+    }
+
+    if (desc) desc.textContent = game.description || "";
+
+    if (launchBtn) {
+      launchBtn.onclick = () => {
+        window.location.href = path;
+      };
+    }
+
+    modal.style.display = "flex";
+    document.body.style.overflow = "hidden";
+    console.log("[LIBRARY]", "opened game info:", game.name, path);
   }
 
   function injectHeadTags() {
@@ -585,9 +861,17 @@
   }
 
   function createGameCard(path, game) {
-    const card = document.createElement("a");
+    const card = document.createElement("button");
+    card.type = "button";
     card.className = "game-thumbnail";
-    card.href = path;
+    card.style.background = "transparent";
+    card.style.border = "none";
+    card.style.padding = "0";
+    card.style.textAlign = "left";
+    card.style.cursor = "pointer";
+    card.style.width = "200px";
+
+    card.dataset.path = path;
     card.dataset.name = String(game.name || "").toLowerCase();
     card.dataset.tags = Array.isArray(game.tags) ? game.tags.join(" ") : "";
     card.dataset.umamiEvent = String(game.name || "").replace(/\s+/g, "-");
@@ -598,11 +882,36 @@
     img.alt = game.name;
     img.loading = "lazy";
 
-    const title = document.createElement("p");
+    const titleRow = document.createElement("div");
+    titleRow.style.display = "flex";
+    titleRow.style.alignItems = "center";
+    titleRow.style.justifyContent = "center";
+    titleRow.style.gap = "8px";
+    titleRow.style.marginTop = "8px";
+    titleRow.style.color = "#dedede";
+    titleRow.style.fontWeight = "normal";
+    titleRow.style.flexWrap = "wrap";
+
+    const title = document.createElement("span");
     title.textContent = game.name;
 
+    titleRow.appendChild(title);
+
+    const badges = rrGetInterfaceBadges(game);
+    for (const item of badges) {
+      const icon = document.createElement("i");
+      icon.className = item.icon;
+      icon.style.fontSize = "16px";
+      titleRow.appendChild(icon);
+    }
+
     card.appendChild(img);
-    card.appendChild(title);
+    card.appendChild(titleRow);
+
+    card.addEventListener("click", () => {
+      rrOpenGameInfo(path, game);
+    });
+
     return card;
   }
 
@@ -1018,6 +1327,9 @@
   }
 
   function rrBuildHomepageShell() {
+    rrEnsureFontAwesome();
+    rrEnsureGameInfoModal();
+
     const gallery = document.querySelector(".gallery");
     console.log("[LIBRARY]", "checking gallery element:", !!gallery);
 
