@@ -1,4 +1,68 @@
 // script.js
+
+(function bootstrapRRPlayEarly() {
+  if (window.RRPlay && window.RRPlay.__rrBootstrapped) return;
+
+  const RR_PLAY_STORAGE_KEY = "rr_play_state";
+  const RR_PLAY_SIGNATURE_KEY = "rr_play_signature";
+
+  function rrPlayBootDebug(...args) {
+    console.log("[ROW DEBUG]", ...args);
+  }
+
+  function rrSafeJsonParse(raw, fallback) {
+    try {
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function rrDefaultPlayState() {
+    return {
+      activeSession: null,
+      logs: [],
+      totalPlays: 0,
+      gameStats: {},
+      mostPlayedGame: null,
+      pendingEvents: [],
+      lastLocalUpdateAt: 0,
+      lastCloudUpdateAt: 0
+    };
+  }
+
+  function rrLoadPlayStateLite() {
+    const raw = localStorage.getItem(RR_PLAY_STORAGE_KEY);
+    const parsed = rrSafeJsonParse(raw, null);
+    const state = parsed && typeof parsed === "object" ? parsed : rrDefaultPlayState();
+    state.logs = Array.isArray(state.logs) ? state.logs : [];
+    state.pendingEvents = Array.isArray(state.pendingEvents) ? state.pendingEvents : [];
+    state.gameStats = state.gameStats && typeof state.gameStats === "object" ? state.gameStats : {};
+    return state;
+  }
+
+  window.__rrPlayPendingStartCalls = window.__rrPlayPendingStartCalls || [];
+
+  window.RRPlay = {
+    __rrBootstrapped: true,
+    startGame(gameMeta) {
+      rrPlayBootDebug("queued startGame before init", gameMeta);
+      window.__rrPlayPendingStartCalls.push(gameMeta);
+    },
+    flush() {
+      rrPlayBootDebug("flush called before init");
+      return Promise.resolve(false);
+    },
+    getState() {
+      return rrLoadPlayStateLite();
+    },
+    syncFromCloudIfChanged() {
+      rrPlayBootDebug("sync called before init");
+      return Promise.resolve(null);
+    }
+  };
+})();
+
 document.addEventListener("DOMContentLoaded", () => {
   if (localStorage.getItem("r-touch") === null) localStorage.setItem("r-touch", "on");
 
@@ -570,11 +634,11 @@ document.addEventListener("DOMContentLoaded", () => {
     let rrPlayFlushBusy = false;
 
     function rrPlayDbg(...args) {
-      console.log("[PLAY]", ...args);
+      console.log("[ROW DEBUG]", ...args);
     }
 
     function rrPlayWarn(...args) {
-      console.warn("[PLAY]", ...args);
+      console.warn("[ROW DEBUG]", ...args);
     }
 
     function rrSafeJsonParse(raw, fallback) {
@@ -726,6 +790,8 @@ document.addEventListener("DOMContentLoaded", () => {
         return null;
       }
 
+      rrPlayDbg("startGame called", { path, name, sessionId });
+
       rrPlayFinalizeActiveSession("new-game");
 
       const state = rrLoadPlayState();
@@ -786,6 +852,8 @@ document.addEventListener("DOMContentLoaded", () => {
         afterLen: state.logs.length,
         addedEntry: entry
       });
+
+      rrPlayFlushToCloud(true).catch(e => rrPlayWarn("immediate cloud flush failed:", e));
 
       return sessionId;
     }
@@ -947,11 +1015,26 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     window.RRPlay = {
+      __rrBootstrapped: true,
       startGame: rrPlayStartGameSession,
       flush: rrPlayFlushToCloud,
       getState: rrLoadPlayState,
       syncFromCloudIfChanged: rrPlaySyncFromCloudIfChanged
     };
+
+    const queuedStarts = Array.isArray(window.__rrPlayPendingStartCalls) ? window.__rrPlayPendingStartCalls.slice() : [];
+    window.__rrPlayPendingStartCalls = [];
+
+    if (queuedStarts.length) {
+      rrPlayDbg("draining queued startGame calls", queuedStarts.length);
+      for (const meta of queuedStarts) {
+        try {
+          rrPlayStartGameSession(meta);
+        } catch (e) {
+          rrPlayWarn("queued startGame failed:", e);
+        }
+      }
+    }
 
     window.addEventListener("pagehide", () => {
       rrPlayFinalizeActiveSession("pagehide");
@@ -1144,6 +1227,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
         rrDbg("step 2: rrRefreshProfileFromCloudIfChanged");
         await rrRefreshProfileFromCloudIfChanged(user);
+
+        if (window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
+          rrDbg("step 3: rrPlay.syncFromCloudIfChanged");
+          await window.RRPlay.syncFromCloudIfChanged(user);
+        }
 
         rrDbg("handleSignedIn complete", {
           uid: user.uid,
