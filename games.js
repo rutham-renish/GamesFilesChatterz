@@ -16,7 +16,7 @@
     console.error("[games.js]", ...args);
   }
 
-  lconst GAME_CATALOG = {
+  const GAME_CATALOG = {
     "/games/2048/": {
       name: "2048",
       description: "The classic 2048 number merging game on The RR Web.",
