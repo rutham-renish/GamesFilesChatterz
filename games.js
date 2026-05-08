@@ -407,7 +407,6 @@
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>',
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>',
     '<script defer src="https://cloud.umami.is/script.js" data-website-id="f493113c-eb84-4958-809a-c84a5c898bf5"></script>',
-    '<script src="/script.js"></script>',
     '<script src="/rtouch.js"></script>'
   ];
 
@@ -626,9 +625,21 @@
   }
 
   function rrGetPlayStateSnapshot() {
+    const raw = localStorage.getItem("rr_play_state");
+    log("[GAMEROW]", "rr_play_state raw present:", !!raw, "length:", raw ? raw.length : 0);
+
     try {
-      return JSON.parse(localStorage.getItem("rr_play_state") || "{}") || {};
-    } catch {
+      const parsed = JSON.parse(raw || "{}") || {};
+      const logs = Array.isArray(parsed.logs) ? parsed.logs : [];
+      log("[GAMEROW]", "rr_play_state parsed", {
+        hasActiveSession: !!parsed.activeSession,
+        totalPlays: parsed.totalPlays || 0,
+        logs: logs.length,
+        pendingEvents: Array.isArray(parsed.pendingEvents) ? parsed.pendingEvents.length : 0
+      });
+      return parsed;
+    } catch (e) {
+      warn("[GAMEROW]", "failed to parse rr_play_state:", e);
       return {};
     }
   }
@@ -660,7 +671,15 @@
     for (const entry of logs) {
       const parsed = parseStoredLogEntry(entry);
       const found = findGameByNameOrPath(parsed.game, parsed.path);
-      console.log("[GAMEROW]", "entry:", parsed.game || parsed.text || "(blank)", "path:", parsed.path || "(none)", "found:", !!found);
+      console.log(
+        "[GAMEROW]",
+        "entry:",
+        parsed.game || parsed.text || "(blank)",
+        "path:",
+        parsed.path || "(none)",
+        "found:",
+        !!found
+      );
 
       if (!found) continue;
       if (seenPaths.has(found.path)) continue;
@@ -817,11 +836,7 @@
     score += rowWeight;
 
     for (const game of games) {
-      const gameScore = rrScoreGameForYou(
-        game.path,
-        game.game,
-        taste
-      );
+      const gameScore = rrScoreGameForYou(game.path, game.game, taste);
       score += Math.max(0, gameScore * 0.08);
     }
 
@@ -833,11 +848,13 @@
     const entries = Object.entries(GAME_CATALOG)
       .filter(([, game]) => Array.isArray(game.tags) && game.tags.some(tag => String(tag).toLowerCase() !== "latest"));
 
-    const scored = entries.map(([path, game]) => ({
-      path,
-      game,
-      score: rrScoreGameForYou(path, game, taste)
-    })).sort((a, b) => b.score - a.score || String(a.game.name).localeCompare(String(b.game.name), undefined, { sensitivity: "base" }));
+    const scored = entries
+      .map(([path, game]) => ({
+        path,
+        game,
+        score: rrScoreGameForYou(path, game, taste)
+      }))
+      .sort((a, b) => b.score - a.score || String(a.game.name).localeCompare(String(b.game.name), undefined, { sensitivity: "base" }));
 
     const coreCount = rrClamp(limit - 2, 1, limit);
     const core = scored.slice(0, coreCount);
@@ -895,16 +912,18 @@
   function rrBuildTagRowData(taste) {
     const allTags = rrGetAllTags();
 
-    const rankedTags = allTags.map(tag => {
-      const games = Object.entries(GAME_CATALOG)
-        .filter(([, game]) => Array.isArray(game.tags) && game.tags.includes(tag))
-        .map(([path, game]) => ({ path, game }));
-      return {
-        tag,
-        score: rrScoreTag(tag, games, taste),
-        games
-      };
-    }).sort((a, b) => b.score - a.score || String(a.tag).localeCompare(String(b.tag), undefined, { sensitivity: "base" }));
+    const rankedTags = allTags
+      .map(tag => {
+        const games = Object.entries(GAME_CATALOG)
+          .filter(([, game]) => Array.isArray(game.tags) && game.tags.includes(tag))
+          .map(([path, game]) => ({ path, game }));
+        return {
+          tag,
+          score: rrScoreTag(tag, games, taste),
+          games
+        };
+      })
+      .sort((a, b) => b.score - a.score || String(a.tag).localeCompare(String(b.tag), undefined, { sensitivity: "base" }));
 
     const usedPaths = new Set();
     const rows = [];
@@ -1348,6 +1367,7 @@
 
   function rrRefreshHomeIfNeeded() {
     if (!isHomePage()) return;
+    console.log("[LIBRARY]", "refresh requested");
     rrRenderMainView();
     rrRenderLibraryView();
   }
@@ -1356,6 +1376,7 @@
   window.addEventListener("focus", rrRefreshHomeIfNeeded);
   window.addEventListener("storage", (e) => {
     if (["rr_play_state", "rr_preferences", "rr_profile_gender", "rr_profile_signature"].includes(e.key)) {
+      console.log("[LIBRARY]", "storage event hit:", e.key);
       rrRefreshHomeIfNeeded();
     }
   });
@@ -1435,6 +1456,7 @@
   function rrApplyGamePlay(game) {
     if (!game) return;
     if (window.RRPlay && typeof window.RRPlay.startGame === "function") {
+      log("[GAMEROW]", "calling RRPlay.startGame for", game.name);
       window.RRPlay.startGame({
         path: normalizePath(window.location.pathname),
         name: game.name,
