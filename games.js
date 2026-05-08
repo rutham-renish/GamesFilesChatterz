@@ -376,6 +376,19 @@
     }
   };
 
+  const RRAllTags = Array.from(
+    new Set(
+      Object.values(GAME_CATALOG)
+        .flatMap(game => Array.isArray(game.tags) ? game.tags : [])
+        .map(tag => String(tag || "").trim())
+        .filter(Boolean)
+        .filter(tag => tag.toLowerCase() !== "latest")
+    )
+  ).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+
+  window.RRAllTags = RRAllTags;
+  log("exported RRAllTags:", RRAllTags.length);
+
   const SITE_KEYWORDS = ["r", "rr", "games", "fun", "web"];
 
   const RR_HEAD_TAGS = [
@@ -1331,6 +1344,20 @@
 
     console.log("[LIBRARY]", "homepage init finished");
   }
+
+  function rrRefreshHomeIfNeeded() {
+    if (!isHomePage()) return;
+    rrRenderMainView();
+    rrRenderLibraryView();
+  }
+
+  window.addEventListener("pageshow", rrRefreshHomeIfNeeded);
+  window.addEventListener("focus", rrRefreshHomeIfNeeded);
+  window.addEventListener("storage", (e) => {
+    if (["rr_play_state", "rr_preferences", "rr_profile_gender", "rr_profile_signature"].includes(e.key)) {
+      rrRefreshHomeIfNeeded();
+    }
+  });
 
   async function injectScripts(game) {
     log("injecting shared scripts...");
