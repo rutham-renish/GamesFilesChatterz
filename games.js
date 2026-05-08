@@ -469,6 +469,7 @@
     badge.style.background = "#1f1f1f";
     badge.style.color = "#dedede";
     badge.style.fontSize = "14px";
+    badge.style.lineHeight = "1";
 
     const icon = document.createElement("i");
     icon.className = iconClass;
@@ -525,23 +526,23 @@
     modal.style.width = "100vw";
     modal.style.height = "100vh";
     modal.style.display = "none";
-    modal.style.alignItems = "stretch";
-    modal.style.justifyContent = "stretch";
-    modal.style.background = "#2a2a2a";
+    modal.style.alignItems = "center";
+    modal.style.justifyContent = "center";
+    modal.style.background = "rgba(0, 0, 0, 0.55)";
     modal.style.zIndex = "99999";
-    modal.style.padding = "0";
+    modal.style.padding = "18px";
     modal.style.boxSizing = "border-box";
-    modal.style.overflow = "hidden";
+    modal.style.overflow = "auto";
 
     const panel = document.createElement("div");
-    panel.style.width = "100%";
-    panel.style.height = "100%";
+    panel.style.width = "min(980px, 96vw)";
+    panel.style.maxHeight = "86vh";
     panel.style.overflow = "auto";
     panel.style.background = "#2a2a2a";
     panel.style.color = "#dedede";
-    panel.style.border = "none";
-    panel.style.boxShadow = "none";
-    panel.style.borderRadius = "0";
+    panel.style.border = "2px solid #5cc93b";
+    panel.style.boxShadow = "4px 4px #5cc93b";
+    panel.style.borderRadius = "14px";
     panel.style.padding = "18px";
     panel.style.boxSizing = "border-box";
     panel.style.position = "relative";
@@ -601,7 +602,7 @@
     right.style.flex = "1 1 420px";
     right.style.display = "flex";
     right.style.flexDirection = "column";
-    right.style.gap = "14px";
+    right.style.gap = "12px";
     right.style.minWidth = "280px";
     right.style.minHeight = "0";
 
@@ -611,14 +612,40 @@
     title.style.fontWeight = "bold";
     title.style.lineHeight = "1.1";
 
+    const tagsWrap = document.createElement("div");
+    tagsWrap.style.display = "flex";
+    tagsWrap.style.flexDirection = "column";
+    tagsWrap.style.gap = "8px";
+
+    const tagsLabel = document.createElement("div");
+    tagsLabel.textContent = "Tags:";
+    tagsLabel.style.fontWeight = "bold";
+    tagsLabel.style.fontSize = "18px";
+
     const tags = document.createElement("div");
     tags.id = "rr-game-info-tags";
     tags.style.display = "flex";
     tags.style.flexWrap = "wrap";
     tags.style.gap = "8px";
 
+    tagsWrap.appendChild(tagsLabel);
+    tagsWrap.appendChild(tags);
+
+    const supportsWrap = document.createElement("div");
+    supportsWrap.style.display = "flex";
+    supportsWrap.style.flexDirection = "column";
+    supportsWrap.style.gap = "8px";
+
+    const supportsLabel = document.createElement("div");
+    supportsLabel.textContent = "Supports:";
+    supportsLabel.style.fontWeight = "bold";
+    supportsLabel.style.fontSize = "18px";
+
     const badges = document.createElement("div");
     badges.id = "rr-game-info-badges";
+
+    supportsWrap.appendChild(supportsLabel);
+    supportsWrap.appendChild(badges);
 
     const desc = document.createElement("div");
     desc.id = "rr-game-info-desc";
@@ -629,7 +656,7 @@
     launchBtn.type = "button";
     launchBtn.id = "rr-game-info-launch";
     launchBtn.textContent = "Launch";
-    launchBtn.style.marginTop = "auto";
+    launchBtn.style.marginTop = "8px";
     launchBtn.style.padding = "12px 18px";
     launchBtn.style.border = "2px solid #5cc93b";
     launchBtn.style.borderRadius = "10px";
@@ -639,10 +666,11 @@
     launchBtn.style.fontWeight = "bold";
     launchBtn.style.cursor = "pointer";
     launchBtn.style.fontFamily = "inherit";
+    launchBtn.style.alignSelf = "flex-start";
 
     right.appendChild(title);
-    right.appendChild(tags);
-    right.appendChild(badges);
+    right.appendChild(tagsWrap);
+    right.appendChild(supportsWrap);
     right.appendChild(desc);
     right.appendChild(launchBtn);
 
@@ -725,6 +753,8 @@
 
   function injectHeadTags() {
     log("injecting shared head tags...");
+
+    rrEnsureFontAwesome();
 
     if (!document.getElementById("favicon")) {
       setOrCreateTag("link", {
@@ -870,6 +900,7 @@
     card.style.textAlign = "left";
     card.style.cursor = "pointer";
     card.style.width = "200px";
+    card.style.color = "#5cc93b";
 
     card.dataset.path = path;
     card.dataset.name = String(game.name || "").toLowerCase();
@@ -888,12 +919,15 @@
     titleRow.style.justifyContent = "center";
     titleRow.style.gap = "8px";
     titleRow.style.marginTop = "8px";
-    titleRow.style.color = "#dedede";
-    titleRow.style.fontWeight = "normal";
+    titleRow.style.color = "#5cc93b";
+    titleRow.style.fontWeight = "bold";
+    titleRow.style.fontSize = "16px";
     titleRow.style.flexWrap = "wrap";
 
     const title = document.createElement("span");
     title.textContent = game.name;
+    title.style.color = "#5cc93b";
+    title.style.fontWeight = "bold";
 
     titleRow.appendChild(title);
 
