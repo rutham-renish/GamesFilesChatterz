@@ -16,7 +16,7 @@
     console.error("[games.js]", ...args);
   }
 
-  const GAME_CATALOG = {
+  lconst GAME_CATALOG = {
     "/games/2048/": {
       name: "2048",
       description: "The classic 2048 number merging game on The RR Web.",
@@ -407,6 +407,7 @@
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>',
     '<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>',
     '<script defer src="https://cloud.umami.is/script.js" data-website-id="f493113c-eb84-4958-809a-c84a5c898bf5"></script>',
+    '<script src="/script.js"></script>',
     '<script src="/rtouch.js"></script>'
   ];
 
