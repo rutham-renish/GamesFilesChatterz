@@ -1,68 +1,4 @@
 // script.js
-
-(function bootstrapRRPlayEarly() {
-  if (window.RRPlay && window.RRPlay.__rrBootstrapped) return;
-
-  const RR_PLAY_STORAGE_KEY = "rr_play_state";
-  const RR_PLAY_SIGNATURE_KEY = "rr_play_signature";
-
-  function rrPlayBootDebug(...args) {
-    console.log("[ROW DEBUG]", ...args);
-  }
-
-  function rrSafeJsonParse(raw, fallback) {
-    try {
-      return raw ? JSON.parse(raw) : fallback;
-    } catch {
-      return fallback;
-    }
-  }
-
-  function rrDefaultPlayState() {
-    return {
-      activeSession: null,
-      logs: [],
-      totalPlays: 0,
-      gameStats: {},
-      mostPlayedGame: null,
-      pendingEvents: [],
-      lastLocalUpdateAt: 0,
-      lastCloudUpdateAt: 0
-    };
-  }
-
-  function rrLoadPlayStateLite() {
-    const raw = localStorage.getItem(RR_PLAY_STORAGE_KEY);
-    const parsed = rrSafeJsonParse(raw, null);
-    const state = parsed && typeof parsed === "object" ? parsed : rrDefaultPlayState();
-    state.logs = Array.isArray(state.logs) ? state.logs : [];
-    state.pendingEvents = Array.isArray(state.pendingEvents) ? state.pendingEvents : [];
-    state.gameStats = state.gameStats && typeof state.gameStats === "object" ? state.gameStats : {};
-    return state;
-  }
-
-  window.__rrPlayPendingStartCalls = window.__rrPlayPendingStartCalls || [];
-
-  window.RRPlay = {
-    __rrBootstrapped: true,
-    startGame(gameMeta) {
-      rrPlayBootDebug("queued startGame before init", gameMeta);
-      window.__rrPlayPendingStartCalls.push(gameMeta);
-    },
-    flush() {
-      rrPlayBootDebug("flush called before init");
-      return Promise.resolve(false);
-    },
-    getState() {
-      return rrLoadPlayStateLite();
-    },
-    syncFromCloudIfChanged() {
-      rrPlayBootDebug("sync called before init");
-      return Promise.resolve(null);
-    }
-  };
-})();
-
 document.addEventListener("DOMContentLoaded", () => {
   if (localStorage.getItem("r-touch") === null) localStorage.setItem("r-touch", "on");
 
@@ -562,71 +498,6 @@ document.addEventListener("DOMContentLoaded", () => {
       return x.gender === y.gender && JSON.stringify(x.favoriteTags) === JSON.stringify(y.favoriteTags);
     }
 
-    async function rrReadCloudProfileState(user) {
-      if (!user) return null;
-
-      const email = getEmailForProfile(user);
-      if (!email) return null;
-
-      const verifiedId = profileDocIdForEmail(email, true);
-      const unverifiedId = profileDocIdForEmail(email, false);
-
-      const readDoc = async (docId) => {
-        try {
-          const snap = await db.collection("Profiles").doc(docId).get({ source: "server" });
-          if (snap && snap.exists) return snap.data() || null;
-        } catch (e) {
-          rrWarn("server read failed:", docId, e);
-        }
-
-        try {
-          const snap = await db.collection("Profiles").doc(docId).get();
-          if (snap && snap.exists) return snap.data() || null;
-        } catch (e) {
-          rrWarn("fallback read failed:", docId, e);
-        }
-
-        return null;
-      };
-
-      const verifiedData = await readDoc(verifiedId);
-      if (verifiedData) return rrGetProfileStateFromCloudData(verifiedData, user);
-
-      const unverifiedData = await readDoc(unverifiedId);
-      if (unverifiedData) return rrGetProfileStateFromCloudData(unverifiedData, user);
-
-      return null;
-    }
-
-    async function rrRefreshProfileFromCloudIfChanged(user) {
-      const cloudState = await rrReadCloudProfileState(user);
-      const localState = rrGetLocalProfileState();
-
-      const nextState = cloudState || {
-        uid: user && user.uid || localState.uid || "",
-        email: user && user.email || localState.email || "",
-        name: user && user.displayName || localState.name || "",
-        verified: !!(user && user.emailVerified),
-        gender: localState.gender || "unspecified",
-        favoriteTags: localState.favoriteTags || []
-      };
-
-      const nextSig = rrComputeProfileSignature(nextState);
-      const prevSig = localStorage.getItem("rr_profile_signature") || "";
-
-      if (nextSig === prevSig) {
-        rrDbg("profile unchanged, local sync skipped");
-        rrSetGenderGlobals(nextState.gender);
-        rrApplyProfileStateToUI(nextState);
-        return nextState;
-      }
-
-      rrDbg("profile changed, updating localStorage", { prevSig, nextSig, nextState });
-      rrWriteLocalProfileState(nextState);
-      rrApplyProfileStateToUI(nextState);
-      return nextState;
-    }
-
     // ---------- PLAY STATE / RECENTLY PLAYED ----------
     const RR_PLAY_STORAGE_KEY = "rr_play_state";
     const RR_PLAY_SIGNATURE_KEY = "rr_play_signature";
@@ -641,7 +512,7 @@ document.addEventListener("DOMContentLoaded", () => {
       console.warn("[ROW DEBUG]", ...args);
     }
 
-    function rrSafeJsonParse(raw, fallback) {
+    function rrSafeJsonParse2(raw, fallback) {
       try {
         return raw ? JSON.parse(raw) : fallback;
       } catch {
@@ -685,7 +556,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function rrLoadPlayState() {
-      return rrNormalizePlayState(rrSafeJsonParse(localStorage.getItem(RR_PLAY_STORAGE_KEY), null));
+      const raw = localStorage.getItem(RR_PLAY_STORAGE_KEY);
+      const state = rrNormalizePlayState(rrSafeJsonParse2(raw, null));
+      rrPlayDbg("rr_play_state read", {
+        exists: !!raw,
+        logs: state.logs.length,
+        totalPlays: state.totalPlays,
+        pendingEvents: state.pendingEvents.length
+      });
+      return state;
     }
 
     function rrSavePlayState(state) {
@@ -1022,19 +901,7 @@ document.addEventListener("DOMContentLoaded", () => {
       syncFromCloudIfChanged: rrPlaySyncFromCloudIfChanged
     };
 
-    const queuedStarts = Array.isArray(window.__rrPlayPendingStartCalls) ? window.__rrPlayPendingStartCalls.slice() : [];
-    window.__rrPlayPendingStartCalls = [];
-
-    if (queuedStarts.length) {
-      rrPlayDbg("draining queued startGame calls", queuedStarts.length);
-      for (const meta of queuedStarts) {
-        try {
-          rrPlayStartGameSession(meta);
-        } catch (e) {
-          rrPlayWarn("queued startGame failed:", e);
-        }
-      }
-    }
+    rrPlayDbg("RRPlay ready");
 
     window.addEventListener("pagehide", () => {
       rrPlayFinalizeActiveSession("pagehide");
@@ -1047,6 +914,71 @@ document.addEventListener("DOMContentLoaded", () => {
         rrPlayFlushToCloud(true).catch(() => {});
       }
     });
+
+    async function rrReadCloudProfileState(user) {
+      if (!user) return null;
+
+      const email = getEmailForProfile(user);
+      if (!email) return null;
+
+      const verifiedId = profileDocIdForEmail(email, true);
+      const unverifiedId = profileDocIdForEmail(email, false);
+
+      const readDoc = async (docId) => {
+        try {
+          const snap = await db.collection("Profiles").doc(docId).get({ source: "server" });
+          if (snap && snap.exists) return snap.data() || null;
+        } catch (e) {
+          rrWarn("server read failed:", docId, e);
+        }
+
+        try {
+          const snap = await db.collection("Profiles").doc(docId).get();
+          if (snap && snap.exists) return snap.data() || null;
+        } catch (e) {
+          rrWarn("fallback read failed:", docId, e);
+        }
+
+        return null;
+      };
+
+      const verifiedData = await readDoc(verifiedId);
+      if (verifiedData) return rrGetProfileStateFromCloudData(verifiedData, user);
+
+      const unverifiedData = await readDoc(unverifiedId);
+      if (unverifiedData) return rrGetProfileStateFromCloudData(unverifiedData, user);
+
+      return null;
+    }
+
+    async function rrRefreshProfileFromCloudIfChanged(user) {
+      const cloudState = await rrReadCloudProfileState(user);
+      const localState = rrGetLocalProfileState();
+
+      const nextState = cloudState || {
+        uid: user && user.uid || localState.uid || "",
+        email: user && user.email || localState.email || "",
+        name: user && user.displayName || localState.name || "",
+        verified: !!(user && user.emailVerified),
+        gender: localState.gender || "unspecified",
+        favoriteTags: localState.favoriteTags || []
+      };
+
+      const nextSig = rrComputeProfileSignature(nextState);
+      const prevSig = localStorage.getItem("rr_profile_signature") || "";
+
+      if (nextSig === prevSig) {
+        rrDbg("profile unchanged, local sync skipped");
+        rrSetGenderGlobals(nextState.gender);
+        rrApplyProfileStateToUI(nextState);
+        return nextState;
+      }
+
+      rrDbg("profile changed, updating localStorage", { prevSig, nextSig, nextState });
+      rrWriteLocalProfileState(nextState);
+      rrApplyProfileStateToUI(nextState);
+      return nextState;
+    }
 
     function clearVerifyTimers() {
       if (verifyPoll) { clearInterval(verifyPoll); verifyPoll = null; }
@@ -1228,8 +1160,8 @@ document.addEventListener("DOMContentLoaded", () => {
         rrDbg("step 2: rrRefreshProfileFromCloudIfChanged");
         await rrRefreshProfileFromCloudIfChanged(user);
 
+        rrDbg("step 3: RRPlay.syncFromCloudIfChanged");
         if (window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
-          rrDbg("step 3: rrPlay.syncFromCloudIfChanged");
           await window.RRPlay.syncFromCloudIfChanged(user);
         }
 
@@ -1820,7 +1752,6 @@ document.addEventListener("DOMContentLoaded", () => {
   startRRProfiles().catch((e) => {
     rrErr("boot crashed:", e);
   });
-});
 
   // --------- Theme / disguise / r-touch / toolbar JS (id-based) ----------
 const faviconLink         = document.querySelector("link[rel='icon']");
