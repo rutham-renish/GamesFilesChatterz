@@ -436,6 +436,40 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
+    async function deleteProfileDocsForEmail(email) {
+      const e = rrCleanEmail(email);
+      if (!e) {
+        rrWarn("deleteProfileDocsForEmail: invalid email", email);
+        return false;
+      }
+
+      const verifiedId = profileDocIdForEmail(e, true);
+      const unverifiedId = profileDocIdForEmail(e, false);
+
+      rrDbg("deleteProfileDocsForEmail start", { email: e, verifiedId, unverifiedId });
+
+      let deletedVerified = false;
+      let deletedUnverified = false;
+
+      try {
+        await db.collection("Profiles").doc(verifiedId).delete().catch(() => {});
+        deletedVerified = true;
+      } catch (err) {
+        rrWarn("delete verified profile doc failed:", verifiedId, err);
+      }
+
+      try {
+        await db.collection("Profiles").doc(unverifiedId).delete().catch(() => {});
+        deletedUnverified = true;
+      } catch (err) {
+        rrWarn("delete unverified profile doc failed:", unverifiedId, err);
+      }
+
+      const success = deletedVerified || deletedUnverified;
+      rrDbg("deleteProfileDocsForEmail complete", { email: e, deletedVerified, deletedUnverified, success });
+      return success;
+    }
+
     function rrApplyProfileStateToUI(state) {
       const clean = {
         uid: String(state.uid || ""),
