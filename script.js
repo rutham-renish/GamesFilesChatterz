@@ -1,4 +1,35 @@
 // script.js
+
+(function initGA4() {
+  const GA_MEASUREMENT_ID = "G-QBBJR0K672";
+
+  const isBetaSite = location.hostname.includes("beta");
+
+  if (!isBetaSite) {
+    console.log("[GA4]", "not beta site, GA skipped");
+    return;
+  }
+
+  window.dataLayer = window.dataLayer || [];
+  function gtag() {
+    dataLayer.push(arguments);
+  }
+  window.gtag = gtag;
+
+  const s = document.createElement("script");
+  s.async = true;
+  s.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
+  s.onload = () => {
+    gtag("js", new Date());
+    gtag("config", GA_MEASUREMENT_ID);
+    console.log("[GA4]", "loaded:", GA_MEASUREMENT_ID);
+  };
+  s.onerror = () => {
+    console.warn("[GA4]", "failed to load GA script");
+  };
+  document.head.appendChild(s);
+})();
+
 document.addEventListener("DOMContentLoaded", () => {
   if (localStorage.getItem("r-touch") === null) localStorage.setItem("r-touch", "on");
 
@@ -901,7 +932,19 @@ document.addEventListener("DOMContentLoaded", () => {
       syncFromCloudIfChanged: rrPlaySyncFromCloudIfChanged
     };
 
-    rrPlayDbg("RRPlay ready");
+    const queuedStarts = Array.isArray(window.__rrPlayPendingStartCalls) ? window.__rrPlayPendingStartCalls.slice() : [];
+    window.__rrPlayPendingStartCalls = [];
+
+    if (queuedStarts.length) {
+      rrPlayDbg("draining queued startGame calls", queuedStarts.length);
+      for (const meta of queuedStarts) {
+        try {
+          rrPlayStartGameSession(meta);
+        } catch (e) {
+          rrPlayWarn("queued startGame failed:", e);
+        }
+      }
+    }
 
     window.addEventListener("pagehide", () => {
       rrPlayFinalizeActiveSession("pagehide");
@@ -915,11 +958,11 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
-    async function rrReadCloudProfileState(user) {
-      if (!user) return null;
+    function rrReadCloudProfileState(user) {
+      if (!user) return Promise.resolve(null);
 
       const email = getEmailForProfile(user);
-      if (!email) return null;
+      if (!email) return Promise.resolve(null);
 
       const verifiedId = profileDocIdForEmail(email, true);
       const unverifiedId = profileDocIdForEmail(email, false);
@@ -942,13 +985,15 @@ document.addEventListener("DOMContentLoaded", () => {
         return null;
       };
 
-      const verifiedData = await readDoc(verifiedId);
-      if (verifiedData) return rrGetProfileStateFromCloudData(verifiedData, user);
+      return (async () => {
+        const verifiedData = await readDoc(verifiedId);
+        if (verifiedData) return rrGetProfileStateFromCloudData(verifiedData, user);
 
-      const unverifiedData = await readDoc(unverifiedId);
-      if (unverifiedData) return rrGetProfileStateFromCloudData(unverifiedData, user);
+        const unverifiedData = await readDoc(unverifiedId);
+        if (unverifiedData) return rrGetProfileStateFromCloudData(unverifiedData, user);
 
-      return null;
+        return null;
+      })();
     }
 
     async function rrRefreshProfileFromCloudIfChanged(user) {
