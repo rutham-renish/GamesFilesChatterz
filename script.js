@@ -3,6 +3,7 @@
 (function initGA4() {
   const GA_MEASUREMENT_ID = "G-QBBJR0K672";
 
+  // Keep GA on beta only for now.
   const isBetaSite = location.hostname.includes("beta");
 
   if (!isBetaSite) {
@@ -21,7 +22,9 @@
   s.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
   s.onload = () => {
     gtag("js", new Date());
-    gtag("config", GA_MEASUREMENT_ID);
+    gtag("config", GA_MEASUREMENT_ID, {
+      send_page_view: true
+    });
     console.log("[GA4]", "loaded:", GA_MEASUREMENT_ID);
   };
   s.onerror = () => {
@@ -70,6 +73,23 @@ document.addEventListener("DOMContentLoaded", () => {
   function rrErr(...args) {
     console.error(BOOT_LOG, ...args);
   }
+
+  function rrGAEvent(name, params = {}) {
+    if (typeof window.gtag === "function") {
+      window.gtag("event", name, params);
+    }
+  }
+
+  function rrGASetUserId(uid) {
+    if (typeof window.gtag !== "function") return;
+    window.gtag("set", { user_id: uid || null });
+    console.log("[GA4]", uid ? "user_id set" : "user_id cleared", uid || null);
+  }
+
+  window.RRGA = {
+    event: rrGAEvent,
+    setUserId: rrGASetUserId
+  };
 
   function isFirebaseReady() {
     return !!(
@@ -1167,6 +1187,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function handleSignedOut() {
       if (rrVerificationPending) return;
+      rrGASetUserId(null);
+
       if (userFullNameSpan) userFullNameSpan.textContent = "";
       const signedOutView = document.getElementById("auth-container");
       const signedInView = document.getElementById("user-controls");
@@ -1185,6 +1207,8 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       try {
+        rrGASetUserId(user.uid);
+
         if (userFullNameSpan) userFullNameSpan.textContent = user.displayName || "";
 
         const signedOutView = document.getElementById("auth-container");
@@ -1215,6 +1239,8 @@ document.addEventListener("DOMContentLoaded", () => {
           email: user.email,
           verified: user.emailVerified
         });
+
+        rrGAEvent("login", { method: "firebase_email_password" });
       } catch (e) {
         rrErr("handleSignedIn error:", e);
         rrErr("handleSignedIn stack:", e && e.stack ? e.stack : "(no stack)");
@@ -1462,6 +1488,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (!user) {
         rrDbg("signed out state");
+        rrGASetUserId(null);
         if (!rrVerificationPending) handleSignedOut();
 
         if (!publicPages.includes(currentPath)) {
@@ -1502,6 +1529,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       rrDbg("verified user", { uid: user.uid, email: user.email });
       rrVerificationPending = false;
+      rrGASetUserId(user.uid);
       await handleSignedIn(user);
 
       if (window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
@@ -1563,6 +1591,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
           try { await user.sendEmailVerification(); } catch (e) { rrWarn("sendEmailVerification:", e); }
 
+          rrGAEvent("sign_up", { method: "firebase_email_password" });
           showVerifyWindow(user, "Verification email sent. Check your inbox.");
 
           setTimeout(() => sessionStorage.removeItem("rr_just_signed_up"), 10000);
@@ -1601,6 +1630,9 @@ document.addEventListener("DOMContentLoaded", () => {
           if (user.emailVerified) {
             rrDbg("SIGN IN verified", { uid: user.uid, email: user.email });
             console.log("Verified User");
+
+            rrGASetUserId(user.uid);
+            rrGAEvent("login", { method: "firebase_email_password" });
 
             await migrateProfileDocToVerifiedIfNeeded(user).catch(e => rrWarn("migrateProfileDocToVerifiedIfNeeded signIn", e));
             await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser signIn", e));
@@ -1760,6 +1792,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (signOutBtn) {
       signOutBtn.addEventListener("click", () => {
         rrDbg("SIGN OUT clicked");
+        rrGASetUserId(null);
         rrVerificationPending = false;
         firebase.auth().signOut()
           .then(() => location.reload())
