@@ -2,20 +2,29 @@
 
 (function initGA4() {
   const GA_MEASUREMENT_ID = "G-QBBJR0K672";
-
-  // Keep GA on beta only for now.
   const isBetaSite = location.hostname.includes("beta");
-
-  if (!isBetaSite) {
-    console.log("[GA4]", "not beta site, GA skipped");
-    return;
-  }
 
   window.dataLayer = window.dataLayer || [];
   function gtag() {
     dataLayer.push(arguments);
   }
   window.gtag = gtag;
+
+  // Default denied until the banner is accepted.
+  gtag("consent", "default", {
+    analytics_storage: "denied",
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    ad_personalization: "denied",
+    functionality_storage: "denied",
+    personalization_storage: "denied",
+    security_storage: "granted"
+  });
+
+  if (!isBetaSite) {
+    console.log("[GA4]", "not beta site, GA skipped");
+    return;
+  }
 
   const s = document.createElement("script");
   s.async = true;
@@ -86,10 +95,24 @@ document.addEventListener("DOMContentLoaded", () => {
     console.log("[GA4]", uid ? "user_id set" : "user_id cleared", uid || null);
   }
 
-  window.RRGA = {
-    event: rrGAEvent,
-    setUserId: rrGASetUserId
-  };
+  function rrGASetUserProperties(props = {}) {
+    if (typeof window.gtag !== "function") return;
+    window.gtag("set", "user_properties", props);
+    console.log("[GA4]", "user_properties set", props);
+  }
+
+  function rrGASetConsent(granted) {
+    if (typeof window.gtag !== "function") return;
+
+    window.gtag("consent", "update", {
+      analytics_storage: granted ? "granted" : "denied",
+      ad_storage: granted ? "granted" : "denied",
+      ad_user_data: granted ? "granted" : "denied",
+      ad_personalization: granted ? "granted" : "denied",
+      functionality_storage: granted ? "granted" : "denied",
+      personalization_storage: granted ? "granted" : "denied"
+    });
+  }
 
   function isFirebaseReady() {
     return !!(
@@ -1240,6 +1263,11 @@ document.addEventListener("DOMContentLoaded", () => {
           verified: user.emailVerified
         });
 
+        rrGASetUserProperties({
+          rr_gender: rrCleanGender(localStorage.getItem("rr_profile_gender") || "unspecified"),
+          rr_cookies_allowed: String(localStorage.getItem("cookies-allowed") === "true")
+        });
+
         rrGAEvent("login", { method: "firebase_email_password" });
       } catch (e) {
         rrErr("handleSignedIn error:", e);
@@ -1464,6 +1492,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
             rrApplyProfileStateToUI(after);
             rrSetPrefsStatus("Preferences saved.");
+
+            rrGASetUserProperties({
+              rr_gender: after.gender,
+              rr_cookies_allowed: String(localStorage.getItem("cookies-allowed") === "true"),
+              rr_favorite_tags_count: String(after.favoriteTags.length)
+            });
           } catch (e) {
             rrErr("preferences save failed:", e);
             rrSetPrefsStatus("Save failed.", true);
@@ -1476,6 +1510,86 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     rrBindPrefsUI();
+
+    function rrShowCookieBannerIfNeeded() {
+      const allowPage = currentPath === "/" || currentPath.startsWith("/settings/");
+      if (!allowPage) return;
+      if (localStorage.getItem("cookies-allowed") === "true") {
+        rrGASetConsent(true);
+        return;
+      }
+
+      if (document.getElementById("rr-cookie-banner")) return;
+
+      const banner = document.createElement("div");
+      banner.id = "rr-cookie-banner";
+      banner.style.position = "fixed";
+      banner.style.left = "50%";
+      banner.style.bottom = "18px";
+      banner.style.transform = "translateX(-50%)";
+      banner.style.zIndex = "999999";
+      banner.style.width = "min(720px, calc(100vw - 24px))";
+      banner.style.background = "#2a2a2a";
+      banner.style.color = "#dedede";
+      banner.style.border = "2px solid #5cc93b";
+      banner.style.boxShadow = "4px 4px #5cc93b";
+      banner.style.borderRadius = "14px";
+      banner.style.padding = "14px";
+      banner.style.fontFamily = "inherit";
+
+      banner.innerHTML = `
+        <div style="display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+          <div style="flex:1 1 320px; font-size:16px; line-height:1.4;">
+            We use cookies to get your personalized RR algorithm.
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button id="rr-cookie-agree" style="padding:10px 14px; border:2px solid #5cc93b; border-radius:10px; background:#5cc93b; color:#2a2a2a; font-weight:bold; cursor:pointer; font-family:inherit;">Agree</button>
+            <button id="rr-cookie-deny" style="padding:10px 14px; border:2px solid #4193c9; border-radius:10px; background:#2a2a2a; color:#dedede; font-weight:bold; cursor:pointer; font-family:inherit;">Deny</button>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(banner);
+
+      const agreeBtn = document.getElementById("rr-cookie-agree");
+      const denyBtn = document.getElementById("rr-cookie-deny");
+
+      if (agreeBtn) {
+        agreeBtn.addEventListener("click", async () => {
+          localStorage.setItem("cookies-allowed", "true");
+          rrGASetConsent(true);
+          banner.remove();
+
+          try {
+            const u = firebase.auth().currentUser;
+            if (u) {
+              const email = getEmailForProfile(u);
+              if (email) {
+                const docId = profileDocIdForEmail(email, !!u.emailVerified);
+                await db.collection("Profiles").doc(docId).set({
+                  cookiesAllowed: true,
+                  cookiesAllowedAt: firebase.firestore.Timestamp.now()
+                }, { merge: true });
+              }
+              rrGASetUserId(u.uid);
+              rrGASetUserProperties({
+                rr_gender: rrCleanGender(localStorage.getItem("rr_profile_gender") || "unspecified"),
+                rr_cookies_allowed: "true"
+              });
+            }
+          } catch (e) {
+            rrWarn("cookie consent profile write failed:", e);
+          }
+        });
+      }
+
+      if (denyBtn) {
+        denyBtn.addEventListener("click", () => {
+          rrGASetConsent(false);
+          banner.remove();
+        });
+      }
+    }
 
     async function unifiedAuthHandler(user) {
       rrDbg("auth state changed", {
@@ -1539,6 +1653,11 @@ document.addEventListener("DOMContentLoaded", () => {
           rrWarn("play sync after sign in failed:", e);
         }
       }
+
+      rrGASetUserProperties({
+        rr_gender: rrCleanGender(localStorage.getItem("rr_profile_gender") || "unspecified"),
+        rr_cookies_allowed: String(localStorage.getItem("cookies-allowed") === "true")
+      });
     }
 
     firebase.auth().onAuthStateChanged(async (u) => {
@@ -1550,6 +1669,8 @@ document.addEventListener("DOMContentLoaded", () => {
         handleSignedOut();
       }
     });
+
+    rrShowCookieBannerIfNeeded();
 
     if (signUpBtn) {
       signUpBtn.addEventListener("click", async () => {
@@ -1591,7 +1712,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
           try { await user.sendEmailVerification(); } catch (e) { rrWarn("sendEmailVerification:", e); }
 
+          rrGASetUserId(user.uid);
+          rrGASetUserProperties({
+            rr_gender: rrCleanGender(localStorage.getItem("rr_profile_gender") || "unspecified"),
+            rr_cookies_allowed: String(localStorage.getItem("cookies-allowed") === "true")
+          });
           rrGAEvent("sign_up", { method: "firebase_email_password" });
+
           showVerifyWindow(user, "Verification email sent. Check your inbox.");
 
           setTimeout(() => sessionStorage.removeItem("rr_just_signed_up"), 10000);
@@ -1632,6 +1759,10 @@ document.addEventListener("DOMContentLoaded", () => {
             console.log("Verified User");
 
             rrGASetUserId(user.uid);
+            rrGASetUserProperties({
+              rr_gender: rrCleanGender(localStorage.getItem("rr_profile_gender") || "unspecified"),
+              rr_cookies_allowed: String(localStorage.getItem("cookies-allowed") === "true")
+            });
             rrGAEvent("login", { method: "firebase_email_password" });
 
             await migrateProfileDocToVerifiedIfNeeded(user).catch(e => rrWarn("migrateProfileDocToVerifiedIfNeeded signIn", e));
