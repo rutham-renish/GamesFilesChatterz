@@ -1,0 +1,559 @@
+====================================================================
+THE RR WEB
+PRIVACY POLICY
+Last Updated: 21 February 2026
+====================================================================
+
+
+--------------------------------------------------------------------
+Introduction
+--------------------------------------------------------------------
+
+Welcome to The RR Web. This Privacy Policy explains how The RR Web
+collects, uses, stores, shares, and protects information when you
+access or use the Website, including when you create an Account,
+play games, save progress, use membership features, or interact with
+any related services.
+
+By using the Website, you agree to the practices described in this
+Privacy Policy. If you do not agree with this Privacy Policy, you
+should stop using the Website.
+
+This Privacy Policy is intended to describe the handling of data in
+a clear and simple way, while still covering the legal and technical
+requirements of the Website.
+
+
+--------------------------------------------------------------------
+1. Definitions
+--------------------------------------------------------------------
+
+1.1 "Website" means The RR Web and all related pages, features,
+    services, tools, and content.
+
+1.2 "User" means any person who accesses, views, registers for,
+    or uses the Website.
+
+1.3 "Account" means a registered profile created on the Website
+    for access to features such as saving progress, login, or
+    membership-related functions.
+
+1.4 "Personal Data" means information that can identify a User
+    directly or indirectly.
+
+1.5 "Usage Data" means information collected automatically about
+    how the Website is used, such as page visits, device type,
+    browser type, or interaction patterns.
+
+1.6 "Progress Data" means saved gameplay information, game state,
+    preferences, unlocks, or related stored data.
+
+1.7 "Credentials" means login information such as email address and
+    password.
+
+1.8 "Third-Party Content" means games, services, or external tools
+    provided by another party and shown on or linked from the Website.
+
+1.9 "Cookies" means small files or similar technologies used to
+    remember preferences, sessions, consent choices, or site usage.
+
+1.10 "Local Storage" means browser storage used to save data on a
+     device.
+
+1.11 "Cloud Storage" means online storage used to save or back up
+     data tied to an Account.
+
+1.12 "Membership Data" means data used to determine whether a User
+     has active membership access.
+
+1.13 "Profile Data" means information associated with a User profile,
+     including display name, status, or related account information.
+
+1.14 "Consent" means permission given by a User for certain types of
+     data use, such as non-essential cookies or analytics where needed.
+
+1.15 "Administrator" means the owner or manager of the Website.
+
+
+--------------------------------------------------------------------
+2. Information We Collect
+--------------------------------------------------------------------
+
+2.1 The Website may collect information that you provide directly,
+    information that is created during use of the Website, and
+    information that is collected automatically.
+
+2.2 Information you provide directly may include:
+    a) email address
+    b) display name or username
+    c) password, which is processed through the authentication system
+    d) membership-related details
+    e) profile-related information
+    f) support messages or contact details if you choose to send them
+
+2.3 Information created during use of the Website may include:
+    a) saved game progress
+    b) account activity
+    c) profile settings
+    d) membership status
+    e) saved preferences
+    f) consent choices for cookies or analytics
+
+2.4 Information collected automatically may include:
+    a) browser type
+    b) device type
+    c) operating system
+    d) general technical information
+    e) pages visited
+    f) interactions with games or site features
+    g) approximate usage timing
+    h) logs needed for security, maintenance, or performance
+
+2.5 The Website may also collect technical information needed to keep
+    the service functioning, such as error reports, session data, or
+    system logs.
+
+2.6 Some information may be collected by third-party services used to
+    operate the Website, including authentication, hosting, analytics,
+    or embedded game providers.
+
+
+--------------------------------------------------------------------
+3. How We Use Information
+--------------------------------------------------------------------
+
+3.1 The Website may use collected information to:
+    a) create and manage Accounts
+    b) sign Users in and out
+    c) save and restore gameplay progress
+    d) provide membership features
+    e) manage profiles and related account settings
+    f) improve site performance and usability
+    g) detect errors, abuse, or misuse
+    h) maintain security
+    i) provide support and account handling
+    j) remember preferences and consent choices
+    k) understand how the Website is used
+    l) maintain analytics where enabled and permitted
+
+3.2 Information may also be used to troubleshoot bugs, prevent fraud,
+    block abuse, and keep the Website stable.
+
+3.3 The Website may use information in aggregated or non-personal form
+    to understand trends and improve features.
+
+3.4 The Website does not use your information for purposes unrelated
+    to the operation of the Website unless this is described here or
+    required by law.
+
+
+--------------------------------------------------------------------
+4. Accounts, Login, and Password Handling
+--------------------------------------------------------------------
+
+4.1 Creating an Account may require an email address and password.
+
+4.2 Passwords are handled by the authentication system and are not
+    intended to be viewed by the Administrator.
+
+4.3 The Administrator may use account identifiers such as email,
+    display name, or user ID when needed to operate the Website,
+    manage support, or maintain account records.
+
+4.4 Users are responsible for keeping login details confidential.
+
+4.5 The Website is not responsible for unauthorized access caused by
+    weak passwords, sharing login details, or device compromise.
+
+4.6 Account sharing is not allowed under the Website’s Terms and may
+    result in data confusion, lost progress, or security problems.
+
+4.7 If a User believes their Account has been accessed without
+    permission, they should change their password or take the steps
+    available through the authentication system as soon as possible.
+
+
+--------------------------------------------------------------------
+5. Progress Data and Save Data
+--------------------------------------------------------------------
+
+5.1 The Website may save game progress locally on your device and may
+    also save or back up data in cloud storage.
+
+5.2 Progress Data may include game state, unlocked items, completion
+    progress, settings, or other in-game information.
+
+5.3 When a User loads saved data, the Website may replace local data,
+    cloud data, or both depending on how the feature works.
+
+5.4 Because save and load features may overwrite data, Users should
+    understand that progress may be replaced, lost, or restored
+    depending on the latest saved version.
+
+5.5 Clearing browser data, using a different device, changing browsers,
+    or deleting an Account may remove saved progress.
+
+5.6 The Website is not responsible for lost, damaged, overwritten, or
+    inaccessible progress data, except where law requires otherwise.
+
+5.7 Saved progress may be tied to an Account, a device, both, or a
+    combination of technical identifiers depending on how the feature
+    is implemented.
+
+
+--------------------------------------------------------------------
+6. Membership Data
+--------------------------------------------------------------------
+
+6.1 The Website may maintain membership-related records to determine
+    whether a User has active membership access.
+
+6.2 Membership Data may include email address, membership status,
+    verification status, and any related access flag needed to apply
+    membership features.
+
+6.3 Membership records are used only for access control and related
+    Website functions.
+
+6.4 The Website may compare account and membership information to
+    determine whether access should be granted or restricted.
+
+6.5 If membership is removed, expires, or becomes invalid, access to
+    certain features may also change.
+
+
+--------------------------------------------------------------------
+7. Profile Data
+--------------------------------------------------------------------
+
+7.1 The Website may store profile-related information to support
+    account customization and related features.
+
+7.2 Profile Data may include display name, status, membership-related
+    visibility, or other settings connected to the User’s profile.
+
+7.3 Profile Data may be stored in a profile system separate from other
+    account records.
+
+7.4 Profile Data may be used to make the User experience more organized
+    and consistent across sessions or devices.
+
+
+--------------------------------------------------------------------
+8. Cookies, Local Storage, and Similar Technologies
+--------------------------------------------------------------------
+
+8.1 The Website may use Cookies, Local Storage, session storage, or
+    similar technologies.
+
+8.2 These technologies may be used for:
+    a) login sessions
+    b) remembering preferences
+    c) saving consent choices
+    d) storing gameplay data
+    e) improving performance
+    f) maintaining site functionality
+
+8.3 Some storage may be essential for the Website to work properly.
+
+8.4 Non-essential cookies or similar technologies may be used only
+    when permitted by the User’s consent choices, depending on the
+    feature and local requirements.
+
+8.5 If a User clears browser storage, some preferences, sessions, or
+    saved progress may be removed.
+
+8.6 The Website may store a record of whether a User accepted or
+    denied certain consent prompts so the Website can respect that
+    choice on future visits.
+
+
+--------------------------------------------------------------------
+9. Cookie Banner and Consent Choices
+--------------------------------------------------------------------
+
+9.1 The Website may show a cookie or consent banner when needed.
+
+9.2 The banner may offer simple choices such as Accept or Deny.
+
+9.3 If a User accepts, the Website may enable the relevant cookies,
+    storage, or analytics features that depend on consent.
+
+9.4 If a User denies, the Website will not enable those non-essential
+    features where consent is required.
+
+9.5 If a User ignores the banner, the Website may show it again later
+    so the User can make a choice.
+
+9.6 The Website may use the User’s consent choice to reduce repeated
+    prompts and remember the User’s selection.
+
+9.7 Essential functions needed to operate the Website may still work
+    even if the User denies non-essential cookies or similar tools.
+
+
+--------------------------------------------------------------------
+10. Analytics and Usage Measurement
+--------------------------------------------------------------------
+
+10.1 The Website may use analytics tools to understand how visitors
+     use the Website and to improve performance.
+
+10.2 Analytics may be used to learn which pages are visited, which
+     games are used, how long features are open, and where technical
+     issues occur.
+
+10.3 Analytics may be used in a privacy-aware way and, where required,
+     only after consent.
+
+10.4 The Website may use aggregated, anonymized, or pseudonymous
+     usage information where possible.
+
+10.5 Analytics data may be used to improve game loading, website speed,
+     feature design, and general user experience.
+
+10.6 If analytics are changed, expanded, or replaced, the Website may
+     update this Privacy Policy accordingly.
+
+
+--------------------------------------------------------------------
+11. Third-Party Games and Services
+--------------------------------------------------------------------
+
+11.1 The Website may include games or services operated by third
+     parties.
+
+11.2 Third-party games or services may collect information according
+     to their own privacy policies and terms.
+
+11.3 The Website is not responsible for the privacy practices of third
+     parties unless the Website itself controls that service.
+
+11.4 Users should review the privacy policies of external content
+     providers when available.
+
+11.5 Embedded content may behave as if the User is visiting the third-
+     party service directly, depending on how it is implemented.
+
+
+--------------------------------------------------------------------
+12. Data Sharing
+--------------------------------------------------------------------
+
+12.1 The Website does not sell personal information.
+
+12.2 The Website may share information only where necessary for:
+     a) operating the Website
+     b) hosting or storage
+     c) authentication
+     d) analytics
+     e) security
+     f) legal compliance
+     g) account support
+     h) third-party services required for the Website to function
+
+12.3 The Website may share limited information with service providers
+     that help run the Website, such as hosting, authentication, or
+     cloud storage providers.
+
+12.4 Those service providers should only use information as needed to
+     provide their services, subject to their own policies and terms.
+
+12.5 The Website may disclose information if required by law, court
+     order, regulatory request, or similar legal obligation.
+
+12.6 The Website may also disclose information where necessary to
+     protect the Website, Users, or others from fraud, abuse, or
+     technical harm.
+
+
+--------------------------------------------------------------------
+13. Data Storage and Security
+--------------------------------------------------------------------
+
+13.1 The Website uses reasonable measures to help protect data.
+
+13.2 No website, server, or online service can guarantee perfect
+     security.
+
+13.3 Data may be stored in systems such as databases, authentication
+     services, cloud backups, or device storage.
+
+13.4 Information may be transmitted over networks and may pass through
+     third-party systems required to run the Website.
+
+13.5 Users understand that online systems always carry some security
+     risk.
+
+13.6 The Website is not responsible for security breaches caused by
+     events outside reasonable control, except where law requires
+     otherwise.
+
+13.7 Users should keep their devices updated and protect their login
+     details to reduce risk of unauthorized access.
+
+
+--------------------------------------------------------------------
+14. Data Retention
+--------------------------------------------------------------------
+
+14.1 The Website may keep information for as long as needed to:
+     a) provide the Website
+     b) manage Accounts
+     c) preserve progress data
+     d) maintain security
+     e) comply with law
+     f) resolve disputes
+     g) support backups or recovery
+
+14.2 Some data may remain in backups, logs, or technical records for a
+     limited time after active deletion.
+
+14.3 When data is no longer needed, the Website may delete, anonymize,
+     or archive it.
+
+14.4 Deleting an Account may remove active account data, but some
+     records may remain where necessary for legal, security, or backup
+     reasons.
+
+14.5 The Website may also remove progress or account data without
+     notice where this is permitted by the Terms or required for
+     operational reasons.
+
+
+--------------------------------------------------------------------
+15. Deletion of Account or Data
+--------------------------------------------------------------------
+
+15.1 The Website may provide an account delete button or similar
+     deletion feature.
+
+15.2 A User may use that feature to request deletion of their Account
+     and associated active data.
+
+15.3 Deletion may remove saved progress, profile data, membership
+     status, and other linked account information.
+
+15.4 Some technical or backup records may remain after deletion for a
+     limited period.
+
+15.5 The Website may also remove progress data or delete accounts
+     without notice where allowed by the Terms, to protect the
+     Website, to enforce rules, or to maintain system integrity.
+
+15.6 The Website will not intentionally inspect or use passwords as
+     readable personal information.
+
+
+--------------------------------------------------------------------
+16. Children and Age Considerations
+--------------------------------------------------------------------
+
+16.1 The Website may be used by younger users, depending on the
+     Website’s Terms and local rules.
+
+16.2 The Website does not knowingly ask for unnecessary personal data.
+
+16.3 Where local law requires parental or guardian consent, the User
+     or their parent or guardian is responsible for making sure that
+     consent is given where required.
+
+16.4 Parents or guardians should supervise younger Users where needed.
+
+16.5 If a parent or guardian believes a child’s data should be removed,
+     they may contact the Website using the available contact method.
+
+
+--------------------------------------------------------------------
+17. International Access and Location
+--------------------------------------------------------------------
+
+17.1 The Website may be accessed from different countries or regions.
+
+17.2 Data may be processed or stored in locations different from the
+     User’s own country depending on hosting or service providers.
+
+17.3 Users are responsible for understanding local laws that apply to
+     them.
+
+17.4 The Website does not guarantee that every feature is lawful or
+     available in every location.
+
+17.5 If a User accesses the Website from a restricted or blocked place,
+     the User is responsible for that choice, except where law says
+     otherwise.
+
+
+--------------------------------------------------------------------
+18. User Rights
+--------------------------------------------------------------------
+
+18.1 Depending on location and applicable law, Users may have rights to:
+     a) access their data
+     b) correct inaccurate information
+     c) delete certain data
+     d) withdraw consent where consent is used
+     e) object to certain processing
+     f) request information about how data is handled
+
+18.2 Some rights may be limited by technical needs, legal duties, or
+     security requirements.
+
+18.3 Requests may be handled through the Website’s support or contact
+     method.
+
+18.4 The Website may need to verify identity before completing certain
+     requests to protect the Account and prevent abuse.
+
+
+--------------------------------------------------------------------
+19. Email and Contact Messages
+--------------------------------------------------------------------
+
+19.1 If you contact the Website, the Website may keep a copy of your
+     message, email address, and any information you include.
+
+19.2 Support messages may be used to answer questions, resolve issues,
+     or improve the Website.
+
+19.3 The Website may use contact information only for the purpose of
+     responding to the User or handling the request unless the User
+     agrees to something else.
+
+
+--------------------------------------------------------------------
+20. Updates to This Privacy Policy
+--------------------------------------------------------------------
+
+20.1 The Website may update this Privacy Policy from time to time.
+
+20.2 Changes may happen when features change, when legal rules change,
+     or when the Website adds new services such as analytics, profile
+     systems, or storage features.
+
+20.3 Continued use of the Website after an update means the User
+     accepts the revised Privacy Policy.
+
+20.4 The Website may show a notice or updated version date when the
+     policy changes.
+
+
+--------------------------------------------------------------------
+21. Disclaimer
+--------------------------------------------------------------------
+
+21.1 This Privacy Policy explains how the Website handles information
+     in general terms and may not cover every technical detail.
+
+21.2 The Website will try to keep information handling reasonable and
+     transparent, but no online service can promise complete absence
+     of risk.
+
+21.3 If there is a conflict between this Privacy Policy and the Terms
+     and Conditions, the Terms and Conditions may control where
+     applicable to account use and site rules.
+
+
+====================================================================
+END OF PRIVACY POLICY
+====================================================================
