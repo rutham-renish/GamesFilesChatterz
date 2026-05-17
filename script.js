@@ -202,8 +202,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const prefTagsHost = document.getElementById("pref-tags");
     const prefSaveBtn = document.getElementById("save-preferences-btn");
     const prefStatus = document.getElementById("pref-status");
-    
+
     let rrLastAuthEmail = "";
+    let verifyPoll = null;
+    let resendTimer = null;
+    let rrVerificationPending = false;
 
     function rrCleanEmail(v) {
       return String(v || "").trim().toLowerCase();
@@ -244,11 +247,11 @@ document.addEventListener("DOMContentLoaded", () => {
       return out;
     }
 
-    function profileDocIdForEmail(email) {
-  const e = rrCleanEmail(email);
-  if (!e) return null;
-  return e;
-}
+    function profileDocIdForEmail(email, verified = false) {
+      const e = rrCleanEmail(email);
+      if (!e) return null;
+      return verified ? e : `UNVERIFIED ${e}`;
+    }
 
     async function waitForAuthReady(user, timeoutMs = 6000) {
       const start = Date.now();
@@ -314,6 +317,7 @@ document.addEventListener("DOMContentLoaded", () => {
         uid: localStorage.getItem("rr_profile_uid") || "",
         email: localStorage.getItem("rr_profile_email") || "",
         name: localStorage.getItem("rr_profile_name") || "",
+        verified: localStorage.getItem("rr_profile_verified") === "true",
         gender: rrCleanGender(localStorage.getItem("rr_profile_gender")),
         favoriteTags: rrParsePrefsFromLocalStorage()
       };
@@ -327,6 +331,7 @@ document.addEventListener("DOMContentLoaded", () => {
         uid: String(state.uid || ""),
         email: rrCleanEmail(state.email),
         name: String(state.name || ""),
+        verified: !!state.verified,
         gender: rrCleanGender(state.gender),
         favoriteTags: rrNormalizeFavoriteTags(state.favoriteTags)
       };
@@ -338,6 +343,7 @@ document.addEventListener("DOMContentLoaded", () => {
         uid: String(state.uid || ""),
         email: rrCleanEmail(state.email),
         name: String(state.name || ""),
+        verified: !!state.verified,
         gender: rrCleanGender(state.gender),
         favoriteTags: rrNormalizeFavoriteTags(state.favoriteTags)
       };
@@ -345,6 +351,7 @@ document.addEventListener("DOMContentLoaded", () => {
       localStorage.setItem("rr_profile_uid", clean.uid);
       localStorage.setItem("rr_profile_email", clean.email);
       localStorage.setItem("rr_profile_name", clean.name);
+      localStorage.setItem("rr_profile_verified", String(clean.verified));
       localStorage.setItem("rr_profile_gender", clean.gender);
       localStorage.setItem("rr_preferences", JSON.stringify({ favoriteTags: clean.favoriteTags }));
       localStorage.setItem("rr_profile_signature", rrComputeProfileSignature(clean));
@@ -363,6 +370,9 @@ document.addEventListener("DOMContentLoaded", () => {
         uid: String((data && data.uid) || (fallbackUser && fallbackUser.uid) || ""),
         email: rrCleanEmail((data && data.email) || (fallbackUser && fallbackUser.email) || ""),
         name: String((data && data.name) || (fallbackUser && fallbackUser.displayName) || ""),
+        verified: typeof (data && data.verified) === "boolean"
+          ? !!data.verified
+          : !!(fallbackUser && fallbackUser.emailVerified),
         gender: rrCleanGender((data && data.gender) || "unspecified"),
         favoriteTags
       };
@@ -465,6 +475,7 @@ document.addEventListener("DOMContentLoaded", () => {
         uid: String(state.uid || ""),
         email: rrCleanEmail(state.email),
         name: String(state.name || ""),
+        verified: !!state.verified,
         gender: rrCleanGender(state.gender),
         favoriteTags: rrNormalizeFavoriteTags(state.favoriteTags)
       };
@@ -1091,7 +1102,145 @@ document.addEventListener("DOMContentLoaded", () => {
       return nextState;
     }
 
-      
+    function clearVerifyTimers() {
+      if (verifyPoll) { clearInterval(verifyPoll); verifyPoll = null; }
+      if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+    }
+
+    function forceDisplay(el, value) {
+      if (el) el.style.setProperty("display", value, "important");
+    }
+
+    function showVerifyWindow(userObj, statusText) {
+      rrVerificationPending = true;
+      clearVerifyTimers();
+
+      const wrapper = document.querySelector(".wrapper");
+      const ev = document.getElementById("email-verify");
+      const evEmail = document.getElementById("ev-email");
+      const evStatus = document.getElementById("ev-status");
+      const resendBtn = document.getElementById("ev-resend");
+      const cancelBtn = document.getElementById("ev-cancel");
+
+      forceDisplay(wrapper, "none");
+      forceDisplay(ev, "block");
+
+      if (evEmail) evEmail.textContent = (userObj && userObj.email) || "";
+      if (evStatus) evStatus.textContent = statusText || "Verification email sent. Check your inbox.";
+
+      let secs = 60;
+      if (resendBtn) {
+        resendBtn.disabled = true;
+        resendBtn.textContent = `Resend (${secs})`;
+        resendTimer = setInterval(() => {
+          secs--;
+          if (secs <= 0) {
+            clearInterval(resendTimer);
+            resendTimer = null;
+            resendBtn.disabled = false;
+            resendBtn.textContent = "Resend";
+          } else {
+            resendBtn.textContent = `Resend (${secs})`;
+          }
+        }, 1000);
+
+        resendBtn.onclick = async () => {
+          try {
+            const cur = firebase.auth().currentUser || userObj;
+            if (cur) await cur.sendEmailVerification();
+            if (evStatus) evStatus.textContent = "Verification email resent.";
+            rrDbg("verification email resent");
+          } catch (e) {
+            rrErr("Resend failed:", e);
+            if (evStatus) evStatus.textContent = "Resend failed — try again later.";
+          }
+
+          secs = 60;
+          resendBtn.disabled = true;
+          resendBtn.textContent = `Resend (${secs})`;
+          if (resendTimer) clearInterval(resendTimer);
+          resendTimer = setInterval(() => {
+            secs--;
+            if (secs <= 0) {
+              clearInterval(resendTimer);
+              resendTimer = null;
+              resendBtn.disabled = false;
+              resendBtn.textContent = "Resend";
+            } else {
+              resendBtn.textContent = `Resend (${secs})`;
+            }
+          }, 1000);
+        };
+      }
+
+      if (cancelBtn) {
+        cancelBtn.onclick = async () => {
+          try {
+            const cur = firebase.auth().currentUser || userObj;
+            if (!cur) {
+              rrVerificationPending = false;
+              forceDisplay(ev, "none");
+              forceDisplay(wrapper, "block");
+              clearVerifyTimers();
+              return;
+            }
+
+            const uid = cur.uid;
+            const email = cur.email || "";
+
+            try { await db.collection("userdata").doc(uid).delete().catch(() => {}); } catch (e) { rrWarn("delete userdata failed", e); }
+            try { await deleteProfileDocsForEmail(email); } catch (e) { rrWarn("delete profiles failed", e); }
+
+            try { await cur.delete(); }
+            catch (e) {
+              rrWarn("cur.delete() failed (may require reauth):", e);
+              try { await firebase.auth().signOut(); } catch (_) {}
+            }
+          } catch (e) {
+            rrErr("Cancel-delete flow error:", e);
+            try { await firebase.auth().signOut(); } catch (_) {}
+          } finally {
+            rrVerificationPending = false;
+            forceDisplay(ev, "none");
+            forceDisplay(wrapper, "block");
+            clearVerifyTimers();
+            sessionStorage.removeItem("rr_just_signed_up");
+          }
+        };
+      }
+
+      verifyPoll = setInterval(async () => {
+        try {
+          const cur = firebase.auth().currentUser || userObj;
+          if (!cur) return;
+          await cur.reload();
+
+          if (cur.emailVerified) {
+            clearVerifyTimers();
+            rrVerificationPending = false;
+
+            try { await migrateProfileDocToVerifiedIfNeeded(cur); } catch (e) { rrWarn("migrate after verify failed", e); }
+            try { await syncProfileDocForUser(cur); } catch (e) { rrWarn("sync after verify failed", e); }
+            try { await rrRefreshProfileFromCloudIfChanged(cur); } catch (e) { rrWarn("profile refresh after verify failed", e); }
+
+            if (evStatus) evStatus.textContent = "Verified — redirecting...";
+            sessionStorage.removeItem("rr_just_signed_up");
+
+            setTimeout(() => {
+              const params = new URLSearchParams(window.location.search);
+              const redirect = params.get("redirect");
+              if (redirect) {
+                try { window.location.replace(decodeURIComponent(redirect)); } catch (e) { window.location.href = "/"; }
+              } else {
+                window.location.href = "/";
+              }
+            }, 900);
+          }
+        } catch (e) {
+          rrErr("Verification poll error:", e);
+        }
+      }, 3000);
+    }
 
     async function handleSignedOut() {
       if (rrVerificationPending) return;
@@ -1504,10 +1653,32 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (e) {
         rrWarn("refresh auth failed:", e);
       }
-      
-rrDbg("signed in user", { uid: user.uid, email: user.email });
-rrGASetUserId(user.uid);
-await handleSignedIn(user);
+
+      const justSignedUp = sessionStorage.getItem("rr_just_signed_up") === "1";
+
+      if (!user.emailVerified) {
+        rrDbg("unverified user", { uid: user.uid, email: user.email });
+
+        if (justSignedUp) {
+          rrVerificationPending = true;
+          return;
+        }
+
+        try { await firebase.auth().signOut(); } catch (e) { rrWarn("Auto sign-out failed:", e); }
+        if (!rrVerificationPending) handleSignedOut();
+
+        if (!publicPages.includes(currentPath)) {
+          const target = window.location.pathname + window.location.search + window.location.hash;
+          rrWarn("redirecting unverified user to login:", target);
+          window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
+        }
+        return;
+      }
+
+      rrDbg("verified user", { uid: user.uid, email: user.email });
+      rrVerificationPending = false;
+      rrGASetUserId(user.uid);
+      await handleSignedIn(user);
 
       if (window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
         try {
@@ -1559,6 +1730,9 @@ await handleSignedIn(user);
           const cred = await firebase.auth().createUserWithEmailAndPassword(email, pwd);
           const user = cred.user;
 
+          rrVerificationPending = true;
+          sessionStorage.setItem("rr_just_signed_up", "1");
+
           await waitForAuthReady(user, 6000);
 
           rrDbg("SIGN UP success", { uid: user.uid, email: user.email, verified: user.emailVerified });
@@ -1570,7 +1744,7 @@ await handleSignedIn(user);
           const ok2 = await syncProfileDocForUser(user, email);
           rrDbg("SIGN UP profile results", { createSignupProfileDoc: ok1, syncProfileDocForUser: ok2 });
 
-
+          try { await user.sendEmailVerification(); } catch (e) { rrWarn("sendEmailVerification:", e); }
 
           rrGASetUserId(user.uid);
           rrGASetUserProperties({
@@ -1579,10 +1753,12 @@ await handleSignedIn(user);
           });
           rrGAEvent("sign_up", { method: "firebase_email_password" });
 
-          
+          showVerifyWindow(user, "Verification email sent. Check your inbox.");
+
+          setTimeout(() => sessionStorage.removeItem("rr_just_signed_up"), 10000);
         } catch (e) {
           rrErr("signup error:", e);
-        
+          rrVerificationPending = false;
 
           if (errorSignupMsg) {
             if (e.code === "auth/email-already-in-use") {
@@ -1608,24 +1784,47 @@ await handleSignedIn(user);
           rrDbg("SIGN IN clicked", { email });
 
           const cred = await firebase.auth().signInWithEmailAndPassword(email, pwd);
-           const user = cred.user;
+          const user = cred.user;
 
-await waitForAuthReady(user, 6000);
+          await waitForAuthReady(user, 6000);
 
-rrDbg("SIGN IN success", { uid: user.uid, email: user.email });
-rrGASetUserId(user.uid);
+          if (user.emailVerified) {
+            rrDbg("SIGN IN verified", { uid: user.uid, email: user.email });
+            console.log("Verified User");
 
-await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser signIn", e));
-await rrRefreshProfileFromCloudIfChanged(user).catch(e => rrWarn("rrRefreshProfileFromCloudIfChanged signIn", e));
-rrVerificationPending = false;
+            rrGASetUserId(user.uid);
+            rrGASetUserProperties({
+              rr_gender: rrCleanGender(localStorage.getItem("rr_profile_gender") || "unspecified"),
+              rr_cookies_allowed: String(localStorage.getItem("cookies-allowed") === "true")
+            });
+            rrGAEvent("login", { method: "firebase_email_password" });
 
-const params = new URLSearchParams(window.location.search);
-const redirect = params.get("redirect");
-if (redirect) {
-  try { window.location.replace(decodeURIComponent(redirect)); } catch (e) { window.location.href = "/"; }
-} else {
-  await handleSignedIn(user);
-}
+            await migrateProfileDocToVerifiedIfNeeded(user).catch(e => rrWarn("migrateProfileDocToVerifiedIfNeeded signIn", e));
+            await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser signIn", e));
+            await rrRefreshProfileFromCloudIfChanged(user).catch(e => rrWarn("rrRefreshProfileFromCloudIfChanged signIn", e));
+
+            rrVerificationPending = false;
+
+            const params = new URLSearchParams(window.location.search);
+            const redirect = params.get("redirect");
+            if (redirect) {
+              try { window.location.replace(decodeURIComponent(redirect)); } catch (e) { window.location.href = "/"; }
+            } else {
+              await handleSignedIn(user);
+            }
+          } else {
+            rrDbg("SIGN IN unverified", { uid: user.uid, email: user.email });
+            console.log("Unverified User");
+
+            try { await user.sendEmailVerification(); } catch (e) { rrWarn("sendEmailVerification:", e); }
+            await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser unverified signIn", e));
+
+            rrVerificationPending = true;
+            sessionStorage.setItem("rr_just_signed_up", "1");
+            setTimeout(() => sessionStorage.removeItem("rr_just_signed_up"), 10000);
+
+            showVerifyWindow(user, "Verification email sent. Check your inbox.");
+          }
         } catch (e) {
           rrErr("signin error", e);
           if (errorLoginMsg) {
