@@ -45,7 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (localStorage.getItem("r-touch") === null) localStorage.setItem("r-touch", "on");
 
   if (window.__rrAccountProfilesLoaded) {
-    console.warn("[RR Profiles] script already loaded");
+    console.warn("[RR Profiles]", "script already loaded");
     return;
   }
   window.__rrAccountProfilesLoaded = true;
@@ -555,7 +555,6 @@ document.addEventListener("DOMContentLoaded", () => {
       return x.gender === y.gender && JSON.stringify(x.favoriteTags) === JSON.stringify(y.favoriteTags);
     }
 
-    // ---------- PLAY STATE / RECENTLY PLAYED ----------
     const RR_PLAY_STORAGE_KEY = "rr_play_state";
     const RR_PLAY_SIGNATURE_KEY = "rr_play_signature";
     let rrPlayFlushTimer = null;
@@ -1371,19 +1370,21 @@ document.addEventListener("DOMContentLoaded", () => {
         user: !!user,
         uid: user && user.uid,
         email: user && user.email,
-        path: currentPath
+        path: currentPath,
+        public: publicPages.includes(currentPath)
       });
 
       if (!user) {
         rrDbg("signed out state");
         rrGASetUserId(null);
-        if (!currentPath.startsWith("/settings/login.html")) {
-          if (!publicPages.includes(currentPath)) {
-            const target = window.location.pathname + window.location.search + window.location.hash;
-            rrWarn("redirecting to login:", target);
-            window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
-          }
+
+        if (!publicPages.includes(currentPath)) {
+          const target = window.location.pathname + window.location.search + window.location.hash;
+          rrWarn("redirecting to login:", target);
+          window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
+          return;
         }
+
         handleSignedOut();
         return;
       }
