@@ -1,5 +1,6 @@
 // script.js
 
+console.log("[Debug] script parsed:", location.pathname, "readyState:", document.readyState);
 console.log("[RR Profiles] file parsed:", location.pathname);
 
 (function initGA4() {
@@ -32,18 +33,15 @@ console.log("[RR Profiles] file parsed:", location.pathname);
   s.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
   s.onload = () => {
     gtag("js", new Date());
-    gtag("config", GA_MEASUREMENT_ID, {
-      send_page_view: true
-    });
+    gtag("config", GA_MEASUREMENT_ID, { send_page_view: true });
     console.log("[GA4]", "loaded:", GA_MEASUREMENT_ID);
   };
-  s.onerror = () => {
-    console.warn("[GA4]", "failed to load GA script");
-  };
+  s.onerror = () => console.warn("[GA4]", "failed to load GA script");
   document.head.appendChild(s);
 })();
 
 function bootRRProfiles() {
+  console.log("[Debug] bootRRProfiles entered:", location.pathname, "readyState:", document.readyState);
   console.log("[RR Profiles] boot wrapper reached:", document.readyState);
 
   if (localStorage.getItem("r-touch") === null) localStorage.setItem("r-touch", "on");
@@ -87,9 +85,7 @@ function bootRRProfiles() {
   }
 
   function rrGAEvent(name, params = {}) {
-    if (typeof window.gtag === "function") {
-      window.gtag("event", name, params);
-    }
+    if (typeof window.gtag === "function") window.gtag("event", name, params);
   }
 
   function rrGASetUserId(uid) {
@@ -155,25 +151,28 @@ function bootRRProfiles() {
   }
 
   async function startRRProfiles() {
-    rrDbg("boot start", {
-      path: window.location.pathname,
-      readyState: document.readyState
-    });
+    rrDbg("boot start", { path: window.location.pathname, readyState: document.readyState });
+    console.log("[Debug] startRRProfiles:", window.location.pathname);
 
     try {
       rrDbg("waiting for Firebase...");
+      console.log("[Debug] waiting for Firebase...");
       await waitForFirebaseReady();
       rrDbg("Firebase is ready");
+      console.log("[Debug] Firebase is ready");
     } catch (e) {
       rrErr("Firebase wait failed:", e);
+      console.error("[Debug] Firebase wait failed:", e);
       return;
     }
 
     if (!(window.firebase && firebase.apps && firebase.apps.length)) {
       firebase.initializeApp(firebaseConfig);
       rrDbg("Firebase app initialized");
+      console.log("[Debug] Firebase app initialized");
     } else {
       rrDbg("Firebase app already initialized");
+      console.log("[Debug] Firebase app already initialized");
     }
 
     firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch((e) => {
@@ -805,10 +804,9 @@ function bootRRProfiles() {
       const summary = {
         totalPlays: p.totalPlays,
         logs: p.logs.map(x => ({ stamp: x.stamp, game: x.game, path: x.path, text: x.text })),
-        mostPlayedGame: p.mostPlayedGame ? {
-          path: p.mostPlayedGame.path,
-          plays: p.mostPlayedGame.plays
-        } : null
+        mostPlayedGame: p.mostPlayedGame
+          ? { path: p.mostPlayedGame.path, plays: p.mostPlayedGame.plays }
+          : null
       };
       return JSON.stringify(summary);
     }
@@ -968,6 +966,7 @@ function bootRRProfiles() {
 
     if (queuedStarts.length) {
       rrPlayDbg("draining queued startGame calls", queuedStarts.length);
+      console.log("[Debug] draining queued startGame calls:", queuedStarts.length);
       for (const meta of queuedStarts) {
         try {
           rrPlayStartGameSession(meta);
@@ -1033,12 +1032,14 @@ function bootRRProfiles() {
 
       if (nextSig === prevSig) {
         rrDbg("profile unchanged, local sync skipped");
+        console.log("[Debug] profile unchanged, local sync skipped");
         rrSetGenderGlobals(nextState.gender);
         rrApplyProfileStateToUI(nextState);
         return nextState;
       }
 
       rrDbg("profile changed, updating localStorage", { prevSig, nextSig, nextState });
+      console.log("[Debug] profile changed, updating localStorage");
       rrWriteLocalProfileState(nextState);
       rrApplyProfileStateToUI(nextState);
       return nextState;
@@ -1071,6 +1072,7 @@ function bootRRProfiles() {
         email: user && user.email,
         path: currentPath
       });
+      console.log("[Debug] handleSignedIn start:", user && user.uid, user && user.email, currentPath);
 
       try {
         rrGASetUserId(user.uid);
@@ -1090,12 +1092,15 @@ function bootRRProfiles() {
         if (userUidSpan) userUidSpan.textContent = user.uid || "";
 
         rrDbg("step 1: syncProfileDocForUser");
+        console.log("[Debug] step 1: syncProfileDocForUser");
         await syncProfileDocForUser(user, user.email);
 
         rrDbg("step 2: rrRefreshProfileFromCloudIfChanged");
+        console.log("[Debug] step 2: rrRefreshProfileFromCloudIfChanged");
         await rrRefreshProfileFromCloudIfChanged(user);
 
         rrDbg("step 3: RRPlay.syncFromCloudIfChanged");
+        console.log("[Debug] step 3: RRPlay.syncFromCloudIfChanged");
         if (window.RRPlay && typeof window.RRPlay.syncFromCloudIfChanged === "function") {
           await window.RRPlay.syncFromCloudIfChanged(user);
         }
@@ -1104,6 +1109,7 @@ function bootRRProfiles() {
           uid: user.uid,
           email: user.email
         });
+        console.log("[Debug] handleSignedIn complete:", user.uid, user.email);
 
         rrGASetUserProperties({
           rr_gender: rrCleanGender(localStorage.getItem("rr_profile_gender") || "unspecified"),
@@ -1114,6 +1120,7 @@ function bootRRProfiles() {
       } catch (e) {
         rrErr("handleSignedIn error:", e);
         rrErr("handleSignedIn stack:", e && e.stack ? e.stack : "(no stack)");
+        console.error("[Debug] handleSignedIn error:", e);
         handleSignedOut();
       }
     }
@@ -1167,6 +1174,7 @@ function bootRRProfiles() {
       const now = firebase.firestore.Timestamp.now();
 
       rrDbg("syncProfileDocForUser start", { email, docId });
+      console.log("[Debug] syncProfileDocForUser start:", email, docId);
 
       const existing = await getExistingProfileDataForEmail(email).catch(err => {
         rrWarn("existing profile lookup failed", {
@@ -1389,14 +1397,18 @@ function bootRRProfiles() {
         path: currentPath,
         public: publicPages.includes(currentPath)
       });
+      console.log("[Debug] auth state changed:", !!user, currentPath);
 
       if (!user) {
         rrDbg("signed out state");
+        console.log("[Debug] signed out state:", currentPath);
+
         rrGASetUserId(null);
 
         if (!publicPages.includes(currentPath)) {
           const target = window.location.pathname + window.location.search + window.location.hash;
           rrWarn("redirecting to login:", target);
+          console.log("[Debug] redirecting to login:", target);
           window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
           return;
         }
@@ -1413,6 +1425,7 @@ function bootRRProfiles() {
       }
 
       rrDbg("signed in user", { uid: user.uid, email: user.email });
+      console.log("[Debug] signed in user:", user.uid, user.email);
       rrGASetUserId(user.uid);
       await handleSignedIn(user);
     }
@@ -1423,6 +1436,7 @@ function bootRRProfiles() {
       } catch (e) {
         rrErr("unifiedAuthHandler error:", e);
         rrErr("unifiedAuthHandler stack:", e && e.stack ? e.stack : "(no stack)");
+        console.error("[Debug] unifiedAuthHandler error:", e);
         handleSignedOut();
       }
     });
@@ -1449,6 +1463,7 @@ function bootRRProfiles() {
         try {
           rrLastAuthEmail = email;
           rrDbg("SIGN UP clicked", { email, fullName });
+          console.log("[Debug] sign up clicked:", email);
 
           const cred = await firebase.auth().createUserWithEmailAndPassword(email, pwd);
           const user = cred.user;
@@ -1497,6 +1512,7 @@ function bootRRProfiles() {
         try {
           rrLastAuthEmail = email;
           rrDbg("SIGN IN clicked", { email });
+          console.log("[Debug] sign in clicked:", email);
 
           const cred = await firebase.auth().signInWithEmailAndPassword(email, pwd);
           const user = cred.user;
@@ -1686,10 +1702,12 @@ function bootRRProfiles() {
     }
 
     rrDbg("script fully loaded");
+    console.log("[Debug] script fully loaded");
   }
 
   startRRProfiles().catch((e) => {
     rrErr("boot crashed:", e);
+    console.error("[Debug] boot crashed:", e);
   });
 }
 
