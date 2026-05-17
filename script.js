@@ -1091,74 +1091,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return nextState;
     }
 
-      if (cancelBtn) {
-        cancelBtn.onclick = async () => {
-          try {
-            const cur = firebase.auth().currentUser || userObj;
-            if (!cur) {
-              rrVerificationPending = false;
-              forceDisplay(ev, "none");
-              forceDisplay(wrapper, "block");
-              clearVerifyTimers();
-              return;
-            }
-
-            const uid = cur.uid;
-            const email = cur.email || "";
-
-            try { await db.collection("userdata").doc(uid).delete().catch(() => {}); } catch (e) { rrWarn("delete userdata failed", e); }
-            try { await deleteProfileDocsForEmail(email); } catch (e) { rrWarn("delete profiles failed", e); }
-
-            try { await cur.delete(); }
-            catch (e) {
-              rrWarn("cur.delete() failed (may require reauth):", e);
-              try { await firebase.auth().signOut(); } catch (_) {}
-            }
-          } catch (e) {
-            rrErr("Cancel-delete flow error:", e);
-            try { await firebase.auth().signOut(); } catch (_) {}
-          } finally {
-            rrVerificationPending = false;
-            forceDisplay(ev, "none");
-            forceDisplay(wrapper, "block");
-            clearVerifyTimers();
-            sessionStorage.removeItem("rr_just_signed_up");
-          }
-        };
-      }
-
-      verifyPoll = setInterval(async () => {
-        try {
-          const cur = firebase.auth().currentUser || userObj;
-          if (!cur) return;
-          await cur.reload();
-
-          if (cur.emailVerified) {
-            clearVerifyTimers();
-            rrVerificationPending = false;
-
-            try { await migrateProfileDocToVerifiedIfNeeded(cur); } catch (e) { rrWarn("migrate after verify failed", e); }
-            try { await syncProfileDocForUser(cur); } catch (e) { rrWarn("sync after verify failed", e); }
-            try { await rrRefreshProfileFromCloudIfChanged(cur); } catch (e) { rrWarn("profile refresh after verify failed", e); }
-
-            if (evStatus) evStatus.textContent = "Verified — redirecting...";
-            sessionStorage.removeItem("rr_just_signed_up");
-
-            setTimeout(() => {
-              const params = new URLSearchParams(window.location.search);
-              const redirect = params.get("redirect");
-              if (redirect) {
-                try { window.location.replace(decodeURIComponent(redirect)); } catch (e) { window.location.href = "/"; }
-              } else {
-                window.location.href = "/";
-              }
-            }, 900);
-          }
-        } catch (e) {
-          rrErr("Verification poll error:", e);
-        }
-      }, 3000);
-    }
+      
 
     async function handleSignedOut() {
       if (rrVerificationPending) return;
@@ -1675,25 +1608,24 @@ await handleSignedIn(user);
           rrDbg("SIGN IN clicked", { email });
 
           const cred = await firebase.auth().signInWithEmailAndPassword(email, pwd);
-          const user = cred.user;
+           const user = cred.user;
 
-          await waitForAuthReady(user, 6000);
+await waitForAuthReady(user, 6000);
 
-          if (user.emailVerified) {
-            rrDbg("SIGN IN success", { uid: user.uid, email: user.email });
-            rrGASetUserId(user.uid);
+rrDbg("SIGN IN success", { uid: user.uid, email: user.email });
+rrGASetUserId(user.uid);
 
-            await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser signIn", e));
-            await rrRefreshProfileFromCloudIfChanged(user).catch(e => rrWarn("rrRefreshProfileFromCloudIfChanged signIn", e));
-            rrVerificationPending = false;
+await syncProfileDocForUser(user, email).catch(e => rrWarn("syncProfileDocForUser signIn", e));
+await rrRefreshProfileFromCloudIfChanged(user).catch(e => rrWarn("rrRefreshProfileFromCloudIfChanged signIn", e));
+rrVerificationPending = false;
 
-            const params = new URLSearchParams(window.location.search);
-            const redirect = params.get("redirect");
-            if (redirect) {
-              try { window.location.replace(decodeURIComponent(redirect)); } catch (e) { window.location.href = "/"; }
-            } else {
-              await handleSignedIn(user);
-            }
+const params = new URLSearchParams(window.location.search);
+const redirect = params.get("redirect");
+if (redirect) {
+  try { window.location.replace(decodeURIComponent(redirect)); } catch (e) { window.location.href = "/"; }
+} else {
+  await handleSignedIn(user);
+}
         } catch (e) {
           rrErr("signin error", e);
           if (errorLoginMsg) {
