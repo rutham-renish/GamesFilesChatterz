@@ -1038,96 +1038,6 @@ document.addEventListener("DOMContentLoaded", () => {
       return nextState;
     }
 
-    function rrSetCookieConsent(granted) {
-      if (granted) {
-        localStorage.setItem("cookies-allowed", "true");
-        rrGASetConsent(true);
-      } else {
-        rrGASetConsent(false);
-      }
-    }
-
-    function rrShowCookieBannerIfNeeded() {
-      const allowPage = currentPath === "/" || currentPath.startsWith("/settings/");
-      if (!allowPage) return;
-      if (localStorage.getItem("cookies-allowed") === "true") {
-        rrGASetConsent(true);
-        return;
-      }
-
-      if (document.getElementById("rr-cookie-banner")) return;
-
-      const banner = document.createElement("div");
-      banner.id = "rr-cookie-banner";
-      banner.style.position = "fixed";
-      banner.style.left = "50%";
-      banner.style.bottom = "18px";
-      banner.style.transform = "translateX(-50%)";
-      banner.style.zIndex = "999999";
-      banner.style.width = "min(720px, calc(100vw - 24px))";
-      banner.style.background = "#2a2a2a";
-      banner.style.color = "#dedede";
-      banner.style.border = "2px solid #5cc93b";
-      banner.style.boxShadow = "4px 4px #5cc93b";
-      banner.style.borderRadius = "14px";
-      banner.style.padding = "14px";
-      banner.style.fontFamily = "inherit";
-
-      banner.innerHTML = `
-        <div style="display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
-          <div style="flex:1 1 320px; font-size:16px; line-height:1.4;">
-            We use cookies to get your personalized RR algorithm.
-          </div>
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button id="rr-cookie-agree" style="padding:10px 14px; border:2px solid #5cc93b; border-radius:10px; background:#5cc93b; color:#2a2a2a; font-weight:bold; cursor:pointer; font-family:inherit;">Agree</button>
-            <button id="rr-cookie-deny" style="padding:10px 14px; border:2px solid #4193c9; border-radius:10px; background:#2a2a2a; color:#dedede; font-weight:bold; cursor:pointer; font-family:inherit;">Deny</button>
-          </div>
-        </div>
-      `;
-
-      document.body.appendChild(banner);
-
-      const agreeBtn = document.getElementById("rr-cookie-agree");
-      const denyBtn = document.getElementById("rr-cookie-deny");
-
-      if (agreeBtn) {
-        agreeBtn.addEventListener("click", async () => {
-          rrSetCookieConsent(true);
-          banner.remove();
-
-          try {
-            const u = firebase.auth().currentUser;
-            if (u) {
-              const email = getEmailForProfile(u);
-              if (email) {
-                const docId = profileDocIdForEmail(email);
-                await db.collection("Profiles").doc(docId).set({
-                  cookiesAllowed: true,
-                  cookiesAllowedAt: firebase.firestore.Timestamp.now()
-                }, { merge: true });
-              }
-              rrGASetUserId(u.uid);
-              rrGASetUserProperties({
-                rr_gender: rrCleanGender(localStorage.getItem("rr_profile_gender") || "unspecified"),
-                rr_cookies_allowed: "true",
-                rr_favorite_tags_count: String(rrParsePrefsFromLocalStorage().length),
-                rr_top_favorite_tag: rrParsePrefsFromLocalStorage()[0] || ""
-              });
-            }
-          } catch (e) {
-            rrWarn("cookie consent profile write failed:", e);
-          }
-        });
-      }
-
-      if (denyBtn) {
-        denyBtn.addEventListener("click", () => {
-          rrSetCookieConsent(false);
-          banner.remove();
-        });
-      }
-    }
-
     async function handleSignedOut() {
       rrGASetUserId(null);
 
@@ -1373,7 +1283,88 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     rrBindPrefsUI();
-    rrShowCookieBannerIfNeeded();
+
+    function rrShowCookieBannerIfNeeded() {
+      const allowPage = currentPath === "/" || currentPath.startsWith("/settings/");
+      if (!allowPage) return;
+      if (localStorage.getItem("cookies-allowed") === "true") {
+        rrGASetConsent(true);
+        return;
+      }
+
+      if (document.getElementById("rr-cookie-banner")) return;
+
+      const banner = document.createElement("div");
+      banner.id = "rr-cookie-banner";
+      banner.style.position = "fixed";
+      banner.style.left = "50%";
+      banner.style.bottom = "18px";
+      banner.style.transform = "translateX(-50%)";
+      banner.style.zIndex = "999999";
+      banner.style.width = "min(720px, calc(100vw - 24px))";
+      banner.style.background = "#2a2a2a";
+      banner.style.color = "#dedede";
+      banner.style.border = "2px solid #5cc93b";
+      banner.style.boxShadow = "4px 4px #5cc93b";
+      banner.style.borderRadius = "14px";
+      banner.style.padding = "14px";
+      banner.style.fontFamily = "inherit";
+
+      banner.innerHTML = `
+        <div style="display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+          <div style="flex:1 1 320px; font-size:16px; line-height:1.4;">
+            We use cookies to get your personalized RR algorithm.
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button id="rr-cookie-agree" style="padding:10px 14px; border:2px solid #5cc93b; border-radius:10px; background:#5cc93b; color:#2a2a2a; font-weight:bold; cursor:pointer; font-family:inherit;">Agree</button>
+            <button id="rr-cookie-deny" style="padding:10px 14px; border:2px solid #4193c9; border-radius:10px; background:#2a2a2a; color:#dedede; font-weight:bold; cursor:pointer; font-family:inherit;">Deny</button>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(banner);
+
+      const agreeBtn = document.getElementById("rr-cookie-agree");
+      const denyBtn = document.getElementById("rr-cookie-deny");
+
+      if (agreeBtn) {
+        agreeBtn.addEventListener("click", async () => {
+          localStorage.setItem("cookies-allowed", "true");
+          rrGASetConsent(true);
+          banner.remove();
+
+          try {
+            const u = firebase.auth().currentUser;
+            if (u) {
+              const email = getEmailForProfile(u);
+              if (email) {
+                const docId = profileDocIdForEmail(email);
+                await db.collection("Profiles").doc(docId).set({
+                  cookiesAllowed: true,
+                  cookiesAllowedAt: firebase.firestore.Timestamp.now()
+                }, { merge: true });
+              }
+              rrGASetUserId(u.uid);
+              rrGASetUserProperties({
+                rr_gender: rrCleanGender(localStorage.getItem("rr_profile_gender") || "unspecified"),
+                rr_cookies_allowed: "true",
+                rr_favorite_tags_count: String(rrParsePrefsFromLocalStorage().length),
+                rr_top_favorite_tag: rrParsePrefsFromLocalStorage()[0] || ""
+              });
+            }
+          } catch (e) {
+            rrWarn("cookie consent profile write failed:", e);
+          }
+        });
+      }
+
+      if (denyBtn) {
+        denyBtn.addEventListener("click", () => {
+          rrGASetConsent(false);
+          banner.remove();
+        });
+      }
+    }
 
     async function unifiedAuthHandler(user) {
       rrDbg("auth state changed", {
@@ -1386,13 +1377,14 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!user) {
         rrDbg("signed out state");
         rrGASetUserId(null);
-        handleSignedOut();
-
-        if (!publicPages.includes(currentPath)) {
-          const target = window.location.pathname + window.location.search + window.location.hash;
-          rrWarn("redirecting to login:", target);
-          window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
+        if (!currentPath.startsWith("/settings/login.html")) {
+          if (!publicPages.includes(currentPath)) {
+            const target = window.location.pathname + window.location.search + window.location.hash;
+            rrWarn("redirecting to login:", target);
+            window.location.replace("/settings/login.html?redirect=" + encodeURIComponent(target));
+          }
         }
+        handleSignedOut();
         return;
       }
 
@@ -1417,6 +1409,8 @@ document.addEventListener("DOMContentLoaded", () => {
         handleSignedOut();
       }
     });
+
+    rrShowCookieBannerIfNeeded();
 
     if (signUpBtn) {
       signUpBtn.addEventListener("click", async () => {
