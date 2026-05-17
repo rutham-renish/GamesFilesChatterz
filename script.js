@@ -1,5 +1,7 @@
 // script.js
 
+console.log("[RR Profiles] file parsed:", location.pathname);
+
 (function initGA4() {
   const GA_MEASUREMENT_ID = "G-QBBJR0K672";
   const isBetaSite = location.hostname.includes("beta");
@@ -41,7 +43,9 @@
   document.head.appendChild(s);
 })();
 
-document.addEventListener("DOMContentLoaded", () => {
+function bootRRProfiles() {
+  console.log("[RR Profiles] boot wrapper reached:", document.readyState);
+
   if (localStorage.getItem("r-touch") === null) localStorage.setItem("r-touch", "on");
 
   if (window.__rrAccountProfilesLoaded) {
@@ -209,6 +213,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const prefStatus = document.getElementById("pref-status");
 
     let rrLastAuthEmail = "";
+    let verifyPoll = null;
+    let resendTimer = null;
+    let rrVerificationPending = false;
 
     function rrCleanEmail(v) {
       return String(v || "").trim().toLowerCase();
@@ -1037,6 +1044,15 @@ document.addEventListener("DOMContentLoaded", () => {
       return nextState;
     }
 
+    function clearVerifyTimers() {
+      if (verifyPoll) { clearInterval(verifyPoll); verifyPoll = null; }
+      if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+    }
+
+    function forceDisplay(el, value) {
+      if (el) el.style.setProperty("display", value, "important");
+    }
+
     async function handleSignedOut() {
       rrGASetUserId(null);
 
@@ -1675,7 +1691,13 @@ document.addEventListener("DOMContentLoaded", () => {
   startRRProfiles().catch((e) => {
     rrErr("boot crashed:", e);
   });
-});
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", bootRRProfiles);
+} else {
+  bootRRProfiles();
+}
 
   // --------- Theme / disguise / r-touch / toolbar JS (id-based) ----------
 const faviconLink         = document.querySelector("link[rel='icon']");
