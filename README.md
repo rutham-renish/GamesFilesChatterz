@@ -1,7 +1,7 @@
 # The RR Web
 This is The RR Web, a very great gaming website made by [Rutham Renish](https://github.com/ruthpro2012).<br>Our website features:<br>
 - [x] Free Games
-- [x] Almost Mobile Friendly
+- [x] Mobile Friendly
 - [x] No ads
 - [x] No subscription
 - [x] No web purchases
