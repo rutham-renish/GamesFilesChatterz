@@ -2,7 +2,7 @@
 
 (function initGA4() {
   const GA_MEASUREMENT_ID = "G-QBBJR0K672";
-  const isBetaSite = location.hostname.includes("beta");
+  const isBetaSite = location.hostname.includes("therrweb");
 
   window.dataLayer = window.dataLayer || [];
   function gtag() {
