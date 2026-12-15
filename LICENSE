@@ -1,6 +1,5 @@
-BSD 3-Clause License
-
 Copyright (c) 2027, Rutham Renish
+All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:
@@ -12,9 +11,11 @@ modification, are permitted provided that the following conditions are met:
    this list of conditions and the following disclaimer in the documentation
    and/or other materials provided with the distribution.
 
-3. Neither the name of the copyright holder nor the names of its
-   contributors may be used to endorse or promote products derived from
-   this software without specific prior written permission.
+3. Any distribution, deployment, or public use of this software or derivative
+   works with a user interface must display a clear, visible attribution notice
+   to end users (such as "Powered by Rutham Renish" or "Includes software by
+   Rutham Renish") in a prominent location, such as the main screen, footer, or
+   an easily accessible "About" view.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
 AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
